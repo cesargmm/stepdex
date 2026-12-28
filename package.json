@@ -1,0 +1,66 @@
+{
+  "name": "stepdex",
+  "version": "0.5.0",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "start": "expo start --tunnel",
+    "android": "expo start --tunnel --android",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "sprites": "node scripts/fetch-sprites.mjs && node scripts/build-sprites.mjs",
+    "catalog": "node scripts/build-item-catalog.mjs",
+    "icon": "node scripts/build-icon.mjs",
+    "glyph-sdk": "node scripts/fetch-glyph-sdk.mjs",
+    "pokedex": "node scripts/build-pokedex.mjs",
+    "battledex": "node scripts/build-battledex.mjs"
+  },
+  "dependencies": {
+    "@expo-google-fonts/geist": "^0.4.2",
+    "@expo-google-fonts/geist-mono": "^0.4.3",
+    "@expo-google-fonts/press-start-2p": "^0.4.1",
+    "@expo/vector-icons": "^15.0.2",
+    "@maplibre/maplibre-react-native": "^11.5.2",
+    "@react-navigation/bottom-tabs": "^7.24.0",
+    "@react-navigation/native": "^7.5.5",
+    "@react-navigation/native-stack": "^7.22.0",
+    "drizzle-orm": "^0.38.4",
+    "expo": "~58.1.3",
+    "expo-audio": "~58.0.12",
+    "expo-build-properties": "~58.0.12",
+    "expo-crypto": "~58.0.9",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.18",
+    "expo-font": "~58.0.12",
+    "expo-localization": "~58.0.5",
+    "expo-sharing": "~58.0.25",
+    "expo-sqlite": "~58.0.20",
+    "expo-status-bar": "~58.0.6",
+    "i18next": "^26.3.6",
+    "react": "19.3.0",
+    "react-i18next": "^17.0.11",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-svg": "15.16.0",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/jest": "30.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "~19.3.0",
+    "babel-plugin-module-resolver": "^5.0.2",
+    "babel-preset-expo": "~58.0.0",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16",
+    "pngjs": "^7.0.0",
+    "test-renderer": "^1.3.0",
+    "typescript": "~6.0.3"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/src/$1"
+    }
+  }
+}

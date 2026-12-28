@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Stepdex",
+    "slug": "stepdex",
+    "version": "0.5.0",
+    "orientation": "portrait",
+    "scheme": "stepdex",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "platforms": [
+      "android"
+    ],
+    "android": {
+      "package": "com.stepdex.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundImage": "./assets/adaptive-icon-background.png"
+      }
+    },
+    "plugins": [
+      "expo-localization",
+      "expo-font",
+      "expo-status-bar",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 33
+          }
+        }
+      ],
+      "expo-sqlite",
+      "expo-sharing",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "@maplibre/maplibre-react-native",
+        {
+          "android": {
+            "locationEngine": "google"
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "55990630-5e57-406f-91c8-db9d5a2fcf75"
+      }
+    }
+  }
+}

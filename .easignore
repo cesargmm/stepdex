@@ -1,0 +1,14 @@
+# What EAS Build uploads: like .gitignore, but WITH the glyph SDK, the sprites, their require() map and the
+# icons, which are generated on this computer and the build needs.
+node_modules/
+.expo/
+dist/
+*.log
+.DS_Store
+*.orig.*
+/android/
+/ios/
+.env
+.env.local
+assets/sprites-src/
+walk-log*.jsonl

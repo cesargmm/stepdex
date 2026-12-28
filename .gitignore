@@ -1,0 +1,24 @@
+node_modules/
+.expo/
+dist/
+*.log
+.DS_Store
+*.orig.*
+/android/
+/ios/
+.env
+.env.local
+
+# Built by `npm run sprites` and `npm run icon` from Nintendo / Game Freak artwork, fetched for
+# personal use and not redistributed. A fresh clone runs both before starting.
+assets/sprites/
+assets/sprites-src/
+assets/icon.png
+assets/adaptive-icon.png
+assets/adaptive-icon-background.png
+src/services/sprites/registry.generated.ts
+
+# Nothing's Glyph SDK: its licence does not allow redistributing it (`npm run glyph-sdk`).
+modules/walk-tracker/android/libs/
+# Exported measurements.
+walk-log*.jsonl

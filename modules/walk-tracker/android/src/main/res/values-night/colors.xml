@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only until the app sends its own palette. -->
+<resources>
+    <color name="widget_surface">#18191E</color>
+    <color name="widget_text">#F2F3F5</color>
+    <color name="widget_muted">#A7ABB4</color>
+    <color name="widget_exp">#5AB0FF</color>
+    <color name="widget_track">#2C2F37</color>
+</resources>

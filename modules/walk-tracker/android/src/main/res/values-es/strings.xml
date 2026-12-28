@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_channel_service">Contador de pasos</string>
+    <string name="walk_channel_encounters">Encuentros</string>
+    <string name="walk_channel_repeated">Pokémon repetidos</string>
+    <string name="walk_test_title">¡Un Pokémon nuevo! (prueba)</string>
+    <string name="walk_widget_steps">pasos hoy</string>
+    <string name="walk_widget_description">Tu compañero y los pasos de hoy</string>
+    <string name="walk_widget_small">Compañero 2×2</string>
+    <string name="walk_widget_wide">Compañero 4×2</string>
+    <string name="walk_health_title">Pasos del móvil</string>
+    <string name="walk_health_reason">Stepdex lee cuántos pasos ha contado hoy el móvil, para sumar los de antes de abrir la app o los de mientras estaba en pausa. No salen de este móvil.</string>
+</resources>

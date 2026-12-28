@@ -1,0 +1,17 @@
+[
+  {
+    "id": "batch-1",
+    "partnerId": "partner",
+    "cityId": "city",
+    "steps": 3100,
+    "days": { "2026-12-20": 100, "2026-12-21": 3000 },
+    "visited": [{ "q": 0, "r": 0, "at": 1766300000000 }],
+    "encounters": [
+      { "id": "met-1", "at": 1766300100000, "species": 133, "level": 7, "caught": true, "isNew": true, "place": "Centro, Prueba", "item": null, "shiny": false },
+      { "id": "met-2", "at": 1766300200000, "species": 16, "level": 5, "caught": false, "isNew": false, "place": "Centro, Prueba", "item": "fire-stone", "shiny": true }
+    ],
+    "trainers": [{ "id": "rival-1", "at": 1766300300000, "place": "Centro, Prueba", "terrain": 3, "seed": 12345, "low": 3, "high": 10 }],
+    "loot": [{ "id": "loot-1", "at": 1766300400000, "item": "potion", "place": "Centro, Prueba" }]
+  },
+  { "id": "batch-2", "partnerId": null, "cityId": null, "steps": 40, "days": { "2026-12-21": 40 }, "visited": [], "encounters": [], "trainers": [], "loot": [] }
+]
