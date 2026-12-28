@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_channel_service">Step counter</string>
+    <string name="walk_channel_encounters">Encounters</string>
+    <string name="walk_channel_repeated">Repeated Pokémon</string>
+    <string name="walk_test_title">A new Pokémon! (test)</string>
+    <string name="walk_widget_steps">steps today</string>
+    <string name="walk_widget_description">Your partner and today’s steps</string>
+    <string name="walk_widget_small">Partner 2×2</string>
+    <string name="walk_widget_wide">Partner 4×2</string>
+    <string name="walk_health_title">Phone’s steps</string>
+    <string name="walk_health_reason">Stepdex reads how many steps the phone has counted today, to add the ones from before you started the app or while it was paused. They stay on this phone.</string>
+</resources>

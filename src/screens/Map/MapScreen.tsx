@@ -1,0 +1,268 @@
+import { TrackUserLocation, useCurrentPosition } from '@maplibre/maplibre-react-native';
+import { RouteProp, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { GameMap, GameMapRef, MapMark, MapView, sameCell } from '@/components/GameMap';
+import { TerrainLegend } from '@/components/TerrainLegend';
+import { useHere } from '@/components/useHere';
+import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
+import { useData } from '@/data/changes';
+import { cityRepository } from '@/data/repositories/CityRepository';
+import { gameRepository } from '@/data/repositories/GameRepository';
+import { leaderName, leaderOf } from '@/domain/battle/gyms';
+import { MAP_VERSION } from '@/domain/city/buildCity';
+import { Cell, cellAt, cellCentre, cellKey, toLocal } from '@/domain/city/hexGrid';
+import { centresOf } from '@/domain/city/services';
+import { nearestToDo } from '@/domain/city/wayfinding';
+import { speciesName } from '@/domain/pokedex';
+import type { TabParamList } from '@/navigation/types';
+import { cityProblem, updateCity } from '@/services/city/prepare';
+import { useWalk } from '@/services/walk/useWalk';
+import { formatPercent } from '@/theme/kitConfig';
+import { useTheme } from '@/theme/ThemeProvider';
+
+import { Goal, NavigationPanel } from './NavigationPanel';
+
+/** A position vaguer than this could be in the next cell. */
+const MAX_ERROR_M = 60;
+/** The map only moves for this much walking, in metres. */
+const STEP_M = 4;
+
+export function MapScreen() {
+  const { colors, radius, spacing } = useTheme();
+  const { t, i18n } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
+  const focused = useIsFocused();
+  const focus = useRoute<RouteProp<TabParamList, 'Map'>>().params?.focus;
+  const { walk } = useWalk();
+  const hereNow = useHere(walk?.state);
+  const map = useRef<GameMapRef>(null);
+  const [view, setView] = useState<MapView>('progress');
+  const [selected, setSelected] = useState<Cell | null>(null);
+  const [goal, setGoal] = useState<Goal | null>(null);
+  const [follow, setFollow] = useState<TrackUserLocation | undefined>('default');
+  const [turned, setTurned] = useState(0);
+  const [panel, setPanel] = useState(true);
+  const [covered, setCovered] = useState({ top: 0, bottom: 0 });
+  const [updating, setUpdating] = useState<string | null>(null);
+  const language = i18n.language === 'es' ? 'es' : 'en';
+
+  const data = useData(() => {
+    const city = cityRepository.active();
+    const cells = city ? cityRepository.cells(city.id) : [];
+    return city && {
+      city,
+      zones: cityRepository.zones(city.id),
+      cells,
+      centres: centresOf(city.osmId, cells),
+      gyms: cityRepository.gyms(city.id),
+      landmarks: cityRepository.landmarks(city.id),
+      explored: cityRepository.explored(city.id),
+      dex: gameRepository.dex(),
+    };
+  }, []);
+
+  const locate = focused && walk?.permissions.location === true;
+  const position = useCurrentPosition({ enabled: locate, minDisplacement: STEP_M });
+  const byKey = useMemo(() => new Map(data?.cells.map((cell) => [cellKey(cell.q, cell.r), cell])), [data?.cells]);
+  const city = data?.city;
+  const sharp = locate && position !== undefined && position.coords.accuracy <= MAX_ERROR_M;
+  const at = sharp && city ? toLocal(city, { lat: position.coords.latitude, lon: position.coords.longitude }) : null;
+  const walked = walk?.state.cell;
+  // Before the first position, where the last steps were taken.
+  const found = at ? cellAt(at) : walked ? { q: walked[0], r: walked[1] } : null;
+  const here = (found && byKey.get(cellKey(found.q, found.r))) ?? null;
+  const from = at ?? (here && cellCentre(here));
+
+  // Another screen asks for a place: a gym, a zone.
+  useEffect(() => {
+    if (!focus || !data) return;
+    setGoal(null);
+    setPanel(true);
+    if (focus.zone !== undefined) {
+      setSelected(null);
+      map.current?.showCells(data.cells.filter((cell) => cell.zone === focus.zone));
+    } else if (focus.cell) {
+      setSelected(focus.cell);
+      map.current?.showCells([focus.cell]);
+    }
+    // Only when it is asked for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
+
+  // Exploring goes from one cell to the next without being asked.
+  const arrived = goal !== null && sameCell(here, goal.cell);
+  useEffect(() => {
+    if (!goal?.exploring || !from || !data) return;
+    const target = byKey.get(cellKey(goal.cell.q, goal.cell.r));
+    if (!arrived && target && target.visitedAt === null && !target.closed) return;
+    const next = nearestToDo(from, data.cells.filter((cell) => !sameCell(cell, here)));
+    setGoal(next && { cell: next, exploring: true });
+    // The position alone changes nothing: arriving, or the map, does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrived, byKey, goal]);
+
+  const zones = data?.zones;
+  const zoneLabel = useCallback(
+    (zone: number) => (zones?.[zone] ? `${zones[zone].name}\n${zones[zone].explored === 1 ? '✓' : formatPercent(zones[zone].explored)}` : ''),
+    [zones],
+  );
+  if (!data || !city) return null;
+
+  const { cells, centres, gyms, landmarks, explored, dex } = data;
+  const items = walk?.state.items ?? [];
+  const marks: MapMark[] = [
+    // Someone else on its cell is told apart in the panel.
+    ...centres.map(({ q, r }) => ({ q, r, kind: 'item' as const, name: 'full-heal', label: t('centre.of') })),
+    ...gyms.flatMap(({ leader: key, q, r, beatenAt }) => {
+      const leader = leaderOf(key);
+      return leader ? [{ q, r, kind: 'trainer' as const, name: key, done: beatenAt !== null, label: t('gym.of', { name: leaderName(leader, language) }) }] : [];
+    }),
+    ...landmarks.map(({ species, name, q, r }) => {
+      const caught = dex.get(species)?.caught === true;
+      return { q, r, kind: 'pokemon' as const, name: species, silhouette: !caught, done: caught, label: caught ? speciesName(species) : name };
+    }),
+    ...items.map(({ q, r }) => ({ q, r, kind: 'item' as const, name: 'poke-ball', label: t('map.item') })),
+  ];
+  const chosen = selected && (byKey.get(cellKey(selected.q, selected.r)) ?? null);
+
+  const update = async () => {
+    setUpdating(t('city.searching'));
+    try {
+      await updateCity(city, setUpdating);
+      setSelected(null);
+      setGoal(null);
+      setUpdating(null);
+    } catch (error) {
+      setUpdating(cityProblem(error));
+    }
+  };
+  const cycleFollow = () => setFollow(follow === 'default' ? 'heading' : 'default');
+  const floating = { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, elevation: 3 } as const;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <GameMap
+        // Another palette is another style, and a map does not carry what is drawn on it over to the next.
+        key={`${city.id}:${city.mapVersion}:${colors.background}:${colors.primary}`}
+        ref={map}
+        origin={city}
+        cells={cells}
+        zoneLabel={zoneLabel}
+        marks={marks}
+        view={view}
+        here={here}
+        locate={locate}
+        selected={goal?.cell ?? chosen}
+        follow={follow}
+        onFollowChange={setFollow}
+        onTurn={(bearing) => setTurned((before) => (Math.abs(before - bearing) < 1 ? before : bearing))}
+        onPress={(cell) => {
+          const pressed = byKey.get(cellKey(cell.q, cell.r)) ?? null;
+          setSelected(sameCell(pressed, selected) ? null : pressed);
+          if (pressed) setPanel(true);
+        }}
+        covered={covered}
+        accessibilityLabel={t('map.of', { name: city.name })}
+      />
+
+      <View
+        pointerEvents="box-none"
+        onLayout={({ nativeEvent }) => setCovered((before) => ({ ...before, top: nativeEvent.layout.height }))}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + spacing.sm, paddingHorizontal: spacing.md, gap: spacing.sm }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <View style={[floating, { flex: 1, paddingVertical: spacing.sm }]}>
+            <AppText variant="heading" numberOfLines={1} accessibilityRole="header">
+              {city.name}
+            </AppText>
+            <AppText variant="caption" color={colors.textMuted}>
+              {t('map.discovered', { percent: formatPercent(explored) })}
+            </AppText>
+          </View>
+          <IconButton icon="list" accessibilityLabel={t('map.allZones')} onPress={() => navigation.navigate('Zones')} style={{ elevation: 3 }} />
+          <IconButton
+            icon="layers-outline"
+            active={view === 'terrain'}
+            accessibilityLabel={t('map.terrain')}
+            onPress={() => setView(view === 'terrain' ? 'progress' : 'terrain')}
+            style={{ elevation: 3 }}
+          />
+        </View>
+        {view === 'terrain' ? (
+          <View style={floating}>
+            <TerrainLegend terrains={cells.map(({ terrain }) => terrain)} />
+          </View>
+        ) : null}
+        {city.mapVersion < MAP_VERSION ? (
+          <View style={[floating, { gap: spacing.sm }]}>
+            <AppText>{updating ?? t('map.outdated')}</AppText>
+            <Button label={t('map.update')} onPress={() => void update()} />
+          </View>
+        ) : null}
+      </View>
+
+      <View
+        pointerEvents="box-none"
+        onLayout={({ nativeEvent }) => setCovered((before) => ({ ...before, bottom: nativeEvent.layout.height }))}
+        style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: spacing.md, gap: spacing.sm }}
+      >
+        <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          {/* The licence of the streets asks for it to be seen on the map. */}
+          <AppText variant="caption" color={colors.textMuted} style={{ flexShrink: 1, marginRight: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.sm, paddingHorizontal: 6, opacity: 0.85 }}>
+            {t('map.credit')}
+          </AppText>
+          <View style={{ gap: spacing.sm }}>
+            <IconButton icon="scan-outline" accessibilityLabel={t('map.whole')} onPress={() => map.current?.showCity()} style={{ elevation: 3 }} />
+            <IconButton
+              icon={follow === 'heading' ? 'compass' : 'locate'}
+              active={follow !== undefined}
+              accessibilityLabel={t(follow === 'default' ? 'map.turn' : 'map.follow')}
+              onPress={cycleFollow}
+              style={{ elevation: 3 }}
+            />
+            <IconButton
+              icon={panel ? 'chevron-down' : 'chevron-up'}
+              accessibilityLabel={t(panel ? 'map.hidePanel' : 'map.showPanel')}
+              onPress={() => setPanel(!panel)}
+              style={{ elevation: 3 }}
+            />
+          </View>
+        </View>
+        {panel ? (
+          <View style={[floating, { padding: spacing.lg, gap: spacing.md }]}>
+            <NavigationPanel
+              city={city}
+              data={data}
+              items={items}
+              hereNow={hereNow}
+              here={here}
+              from={from}
+              located={locate}
+              selected={chosen}
+              goal={goal}
+              turned={turned}
+              steps={walk?.state.stepsToday ?? null}
+              onGoal={(next) => {
+                setGoal(next);
+                setSelected(null);
+                if (next) setFollow('heading');
+              }}
+              onClose={() => setSelected(null)}
+              onMoved={(to) => {
+                setSelected(to);
+                map.current?.showCells([to]);
+              }}
+            />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}

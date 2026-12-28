@@ -1,0 +1,7 @@
+{
+  "name": "walk-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Counts steps in a foreground service, reads the location only while walking and lights the Nothing glyphs.",
+  "main": "index.ts"
+}

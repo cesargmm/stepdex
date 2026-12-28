@@ -1,0 +1,12 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["expo.modules.walktracker.WalkTrackerModule"],
+    "gradleAarProjects": [
+      {
+        "name": "glyph-sdk",
+        "aarFilePath": "android/libs/glyph-matrix-sdk-2.0.aar"
+      }
+    ]
+  }
+}
