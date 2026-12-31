@@ -7,6 +7,7 @@ import { cityRepository } from '@/data/repositories/CityRepository';
 import { gameRepository } from '@/data/repositories/GameRepository';
 import { BOX_COUNT, BOX_SIZE, firstFreeSlot } from '@/domain/boxes';
 import { expForLevel, levelOf } from '@/domain/game/levels';
+import { movesOf } from '@/domain/battle/fighter';
 import { attacksOf, fighterOf, isHurt, lessonsFor } from '@/domain/game/condition';
 import { findTable } from '@/domain/game/finds';
 import { allItems, pictureOf } from '@/domain/game/items';
@@ -215,6 +216,25 @@ describe('items and money', () => {
     // Chosen attacks stay as it grows.
     gameRepository.applyBatch(batch({ id: 'grow', steps: 50_000, loot: [] }), NOW);
     expect(attacksOf(mine()).map(({ move }) => move)).toContain(57);
+  });
+
+  it('swaps two attacks, and goes on learning by itself in that order', () => {
+    const mine = () => gameRepository.pokemon(partnerId)!;
+    const names = () => attacksOf(mine()).map(({ move }) => move);
+    gameRepository.applyBatch(batch({ id: 'some', steps: 5_000, loot: [] }), NOW);
+    const before = names();
+    gameRepository.swapAttacks(partnerId, 0, before.length - 1);
+    const swapped = [before.at(-1), ...before.slice(1, -1), before[0]];
+    expect(names()).toEqual(swapped);
+    gameRepository.swapAttacks(partnerId, 0, 9);
+    gameRepository.healAll();
+    expect(names()).toEqual(swapped);
+    expect(mine().choseMoves).toBe(false);
+    // Those it keeps stay in that order, and the new ones take the places left.
+    gameRepository.applyBatch(batch({ id: 'more', steps: 50_000, loot: [] }), NOW);
+    const best = movesOf(mine().species, levelOf(mine().species, mine().exp)).map(({ id }) => id);
+    expect([...names()].sort()).toEqual([...best].sort());
+    expect(names().filter((id) => swapped.includes(id))).toEqual(swapped.filter((id) => best.includes(id!)));
   });
 
   it('adds the EXP of a workout once', () => {

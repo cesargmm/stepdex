@@ -4,12 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmSheet } from '@/components/emerald/EmSheet';
 import { EmText } from '@/components/emerald/EmText';
-import { EmButton, EmHeader, EmWindow, MessageBox, MonSlot, TypeTag } from '@/components/emerald/kit';
+import { MonSlot, Piece, TypeTag } from '@/components/emerald/kit';
 import { ItemRow } from '@/components/ItemRow';
+import { Sprite } from '@/components/Sprite';
 import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { Sheet } from '@/components/ui/Sheet';
+import { useAvatar } from '@/components/useAvatar';
 import { useBattleTexts } from '@/components/useBattleTexts';
 import { useItemTexts } from '@/components/useItemTexts';
 import { cityRepository } from '@/data/repositories/CityRepository';
@@ -18,6 +22,7 @@ import {
   Action, active, Battle, blocked, bound, canSwitchTo, canUse, expFor, Frame, heldBy, hint, payFor, playTurn, startBattle, View as BattleView, viewOf,
 } from '@/domain/battle/battle';
 import { move } from '@/domain/battle/battledex';
+import { bagOf } from '@/domain/avatars';
 import { FIELD_OF, Field } from '@/domain/battle/fields';
 import { Fighter, learntBy, MoveSlot } from '@/domain/battle/fighter';
 import { leaderName, leaderOf } from '@/domain/battle/gyms';
@@ -29,7 +34,6 @@ import { levelOf, levelProgress } from '@/domain/game/levels';
 import type { OwnedPokemon } from '@/domain/models';
 import { speciesName } from '@/domain/pokedex';
 import type { BattleTarget, RootStackParamList } from '@/navigation/types';
-import { emerald } from '@/theme/emerald';
 import { formatNumber } from '@/theme/kitConfig';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/utils/format';
@@ -123,7 +127,9 @@ type Intro = 'rival' | 'foe' | 'mine';
 type Asking = 'fight' | 'switch' | 'bag' | { item: string } | null;
 
 function Fight({ setup, first, species, onRestart }: FightProps) {
+  const { colors, spacing } = useTheme();
   const { t } = useTranslation();
+  const avatar = useAvatar();
   const items = useItemTexts();
   const sentence = useBattleTexts();
   const navigation = useNavigation();
@@ -248,8 +254,12 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
   const own = setup.mine[view.out.mine];
 
   return (
-    <View style={{ flex: 1, backgroundColor: emerald.windowDark }}>
-      <EmHeader title={rivalName} onBack={navigation.goBack} right={legendary && !result ? <EmButton label={t('battle.restart')} onPress={restart} /> : undefined} />
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScreenHeader
+        title={rivalName}
+        onBack={navigation.goBack}
+        right={legendary && !result ? <Button label={t('battle.restart')} onPress={restart} /> : undefined}
+      />
       <Scene
         view={view}
         field={setup.field}
@@ -259,42 +269,42 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
         waiting={opening === 'rival' || opening === 'foe'}
       />
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: insets.bottom + 10, gap: 8 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.md, paddingBottom: insets.bottom + spacing.lg, gap: spacing.md }}>
         <Pressable onPress={busy ? goOn : undefined} accessibilityLiveRegion="polite" accessibilityRole={busy ? 'button' : undefined}>
-          <MessageBox style={{ minHeight: 84, justifyContent: 'center' }}>
-            <EmText size={26} color={emerald.light}>{message}</EmText>
+          <Card style={{ minHeight: 88, justifyContent: 'center' }}>
+            <AppText variant="heading" style={{ paddingRight: spacing.lg }}>{message}</AppText>
             {over && result ? <Prizes result={result} /> : null}
             {busy ? (
-              <EmText size={18} color={emerald.messageRim} shadow={null} importantForAccessibility="no" style={{ position: 'absolute', right: 8, bottom: 2, transform: [{ rotate: '90deg' }] }}>
+              <EmText size={20} color={colors.primary} shadow={null} importantForAccessibility="no" style={{ position: 'absolute', right: spacing.md, bottom: spacing.sm, transform: [{ rotate: '90deg' }] }}>
                 ▶
               </EmText>
             ) : null}
-          </MessageBox>
+          </Card>
         </Pressable>
 
-        <View style={{ paddingHorizontal: 8, gap: 8 }}>
+        <View style={{ gap: spacing.sm }}>
           {over ? (
             battle.winner === 'mine' && legendary && !result ? (
               <>
-                <EmButton label={t('battle.catch', { name: speciesName(foe.species) })} color={emerald.red} onPress={() => win(battle, used)} />
-                <EmButton label={t('battle.again')} onPress={restart} />
+                <Button label={t('battle.catch', { name: speciesName(foe.species) })} variant="primary" size="large" onPress={() => win(battle, used)} />
+                <Button label={t('battle.again')} onPress={restart} />
               </>
             ) : (
-              <EmButton label={t('common.continue')} onPress={navigation.goBack} />
+              <Button label={t('common.continue')} variant="primary" size="large" onPress={navigation.goBack} />
             )
           ) : switching ? (
             <>
               {battle.mine.map((one, index) => (
                 <FighterSlot key={index} one={one} disabled={busy || !canSwitchTo(battle, index)} onPress={() => act({ kind: 'switch', to: index })} />
               ))}
-              {battle.mustSwitch ? null : <EmButton label={t('common.back')} onPress={() => setAsking(null)} />}
+              {battle.mustSwitch ? null : <Button label={t('common.back')} variant="ghost" onPress={() => setAsking(null)} />}
             </>
           ) : asking === 'fight' && !busy ? (
             <>
               {forced !== null || stuck ? (
-                <EmButton label={t(forced !== null ? 'battle.goOn' : 'battle.struggle')} color={emerald.red} onPress={() => act({ kind: 'attack', move: null })} />
+                <Button label={t(forced !== null ? 'battle.goOn' : 'battle.struggle')} variant="primary" size="large" onPress={() => act({ kind: 'attack', move: null })} />
               ) : (
-                <EmWindow style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 2, gap: 2 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
                   {slots.map((slot) => (
                     <MoveButton
                       key={slot.move}
@@ -304,35 +314,40 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
                       onPress={() => act({ kind: 'attack', move: slot.move })}
                     />
                   ))}
-                </EmWindow>
+                </View>
               )}
-              <EmButton label={t('common.back')} onPress={() => setAsking(null)} />
+              <Button label={t('common.back')} variant="ghost" onPress={() => setAsking(null)} />
             </>
           ) : (
-            <EmWindow style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 2, opacity: busy ? 0.45 : 1 }}>
-              <Choice label={t('battle.fight')} disabled={busy} onPress={() => setAsking('fight')} />
-              <Choice label={t('battle.bag')} disabled={busy || forced !== null} onPress={() => setAsking('bag')} />
-              <Choice
-                label={t('battle.switch')}
-                disabled={busy || forced !== null || battle.mine.length === 1}
-                onPress={() => (heldBy(battle) ? Alert.alert(t('battle.held', { name: speciesName(mine.species) })) : setAsking('switch'))}
-              />
-              <Choice label={t('battle.run')} disabled={busy} onPress={navigation.goBack} />
-            </EmWindow>
+            <View style={{ gap: spacing.sm }}>
+              <Button label={t('battle.fight')} variant="primary" size="large" leading={<Sprite kind="item" name="macho-brace" size={32} />} disabled={busy} onPress={() => setAsking('fight')} />
+              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <Button label={t('battle.bag')} size="large" leading={<Piece name={`bag-${bagOf(avatar)}-0`} width={36} />} disabled={busy || forced !== null} onPress={() => setAsking('bag')} style={{ flex: 1 }} />
+                <Button
+                  label={t('battle.switch')}
+                  size="large"
+                  leading={<Sprite kind="item" name="poke-ball" size={30} />}
+                  disabled={busy || forced !== null || battle.mine.length === 1}
+                  onPress={() => (heldBy(battle) ? Alert.alert(t('battle.held', { name: speciesName(mine.species) })) : setAsking('switch'))}
+                  style={{ flex: 1 }}
+                />
+              </View>
+              <Button label={t('battle.run')} variant="ghost" disabled={busy} onPress={navigation.goBack} />
+            </View>
           )}
         </View>
       </ScrollView>
 
-      <EmSheet visible={asking === 'bag' && !busy} title={t('battle.bag')} onClose={() => setAsking(null)}>
-        {inBag.length === 0 ? <EmText size={22}>{t('battle.noItems')}</EmText> : null}
+      <Sheet visible={asking === 'bag' && !busy} title={t('battle.bag')} onClose={() => setAsking(null)}>
+        {inBag.length === 0 ? <AppText>{t('battle.noItems')}</AppText> : null}
         {inBag.map(({ key, left }) => (
           <ItemRow
             key={key} item={key} hint={items.about(key)} value={`×${left}`}
             onPress={() => (itemOf(key)?.boost ? act({ kind: 'item', item: key, to: battle.out.mine }) : setAsking({ item: key }))}
           />
         ))}
-      </EmSheet>
-      <EmSheet visible={asking !== null && typeof asking === 'object' && !busy} title={t('bag.onWhom')} onClose={() => setAsking('bag')}>
+      </Sheet>
+      <Sheet visible={asking !== null && typeof asking === 'object' && !busy} title={t('bag.onWhom')} onClose={() => setAsking('bag')}>
         {battle.mine.map((one, to) => (
           <FighterSlot
             key={to}
@@ -341,7 +356,7 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
             onPress={() => asking !== null && typeof asking === 'object' && act({ kind: 'item', item: asking.item, to })}
           />
         ))}
-      </EmSheet>
+      </Sheet>
     </View>
   );
 }
@@ -350,27 +365,10 @@ const FighterSlot = ({ one, disabled, onPress }: { one: Fighter; disabled: boole
   <MonSlot species={one.species} level={one.level} hp={one.hp} full={one.stats.hp} status={one.status} shiny={one.shiny} disabled={disabled} onPress={onPress} />
 );
 
-/** One of the four things to do in a turn, with the game's arrow while it is pressed. */
-function Choice({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
-      style={({ pressed }) => ({ width: '50%', minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 6, backgroundColor: pressed ? emerald.pressed : emerald.window })}
-    >
-      <EmText size={22} color={disabled ? emerald.windowRim : emerald.red} shadow={null}>
-        ▶
-      </EmText>
-      <EmText size={27} color={disabled ? emerald.buttonOff : emerald.ink} numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1 }}>
-        {label.toUpperCase()}
-      </EmText>
-    </Pressable>
-  );
-}
-
 function Prizes({ result: { exp, money, grown, caught } }: { result: Result }) {
   const { t } = useTranslation();
   const navigation = useNavigation();
-  const line = (text: string) => <EmText size={22} color={emerald.light}>{text}</EmText>;
+  const line = (text: string) => <AppText>{text}</AppText>;
   return (
     <>
       {caught ? line(t('battle.caught')) : null}
@@ -379,7 +377,7 @@ function Prizes({ result: { exp, money, grown, caught } }: { result: Result }) {
       {grown.map(({ id, name, level, lessons }) => (
         <View key={id} style={{ gap: 6 }}>
           {line(t('moment.grew', { name, level }))}
-          {lessons > 0 ? <EmButton label={t('pokemon.newMoves', { count: lessons, name })} onPress={() => navigation.navigate('Moves', { id })} /> : null}
+          {lessons > 0 ? <Button label={t('pokemon.newMoves', { count: lessons, name })} onPress={() => navigation.navigate('Moves', { id })} /> : null}
         </View>
       ))}
     </>
@@ -387,6 +385,7 @@ function Prizes({ result: { exp, money, grown, caught } }: { result: Result }) {
 }
 
 function MoveButton({ slot, effect, disabled, onPress }: { slot: MoveSlot; effect: number | null; disabled: boolean; onPress: () => void }) {
+  const { colors, radius, spacing } = useTheme();
   const { t, i18n } = useTranslation();
   const one = move(slot.move);
   const name = one[i18n.language === 'es' ? 'es' : 'en'];
@@ -400,18 +399,18 @@ function MoveButton({ slot, effect, disabled, onPress }: { slot: MoveSlot; effec
       accessibilityLabel={[name, t(`types.${one.type}`), how, `PP ${points}`].filter(Boolean).join(', ')}
       accessibilityState={{ disabled }}
       style={({ pressed }) => ({
-        flexBasis: '48%', flexGrow: 1, minHeight: 84, padding: 6, gap: 2, borderWidth: 2, borderColor: emerald.windowRim, borderRadius: 4,
-        backgroundColor: pressed ? emerald.pressed : emerald.window, opacity: disabled ? 0.45 : 1,
+        flexBasis: '47%', flexGrow: 1, minHeight: 88, padding: spacing.md, gap: spacing.xs, borderRadius: radius.md,
+        backgroundColor: pressed ? colors.border : colors.surface, opacity: disabled ? 0.45 : 1,
       })}
     >
-      <EmText size={23} numberOfLines={1} adjustsFontSizeToFit>
+      <AppText variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit>
         {name}
-      </EmText>
+      </AppText>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <TypeTag type={one.type} />
-        <EmText size={18} color={slot.pp === 0 ? emerald.red : emerald.ink}>{`PP ${points}`}</EmText>
+        <AppText variant="numberSmall" color={slot.pp === 0 ? colors.danger : colors.textMuted}>{points}</AppText>
       </View>
-      {how ? <EmText size={17} color={emerald.blue}>{how}</EmText> : null}
+      {how ? <AppText variant="caption" color={colors.textMuted}>{how}</AppText> : null}
     </Pressable>
   );
 }

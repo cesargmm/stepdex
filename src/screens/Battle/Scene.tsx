@@ -11,6 +11,7 @@ import type { Field } from '@/domain/battle/fields';
 import { speciesName } from '@/domain/pokedex';
 import { AVATAR_SPRITES, FIELD_SPRITES } from '@/services/sprites/registry.generated';
 import { emerald } from '@/theme/emerald';
+import { useTheme } from '@/theme/ThemeProvider';
 
 /** The game's battlefield, in its own pixels. A phone is taller, so the lines between both sides are repeated. */
 const FIELD = { width: 240, height: 112, cut: 80, line: 16 };
@@ -49,7 +50,8 @@ export function Scene({ view, field, exp, hit, rival, waiting }: Props) {
   const { t } = useTranslation();
   const avatar = useAvatar();
   const window = useWindowDimensions();
-  const width = Math.min(window.width, MAX_WIDTH, (window.height * MAX_SHARE * FIELD.width) / SCENE);
+  const { colors, radius, spacing } = useTheme();
+  const width = Math.min(window.width - 2 * spacing.lg, MAX_WIDTH, (window.height * MAX_SHARE * FIELD.width) / SCENE);
   const px = width / FIELD.width;
   const [mine, foe] = [view.mine[view.out.mine], view.foe[view.out.foe]];
   const slice = (from: number, height: number, key: string) => (
@@ -59,7 +61,7 @@ export function Scene({ view, field, exp, hit, rival, waiting }: Props) {
   );
   const at = ({ x, y }: { x: number; y: number }) => ({ position: 'absolute', left: x * px, top: y * px }) as const;
   return (
-    <View style={{ width, height: SCENE * px, alignSelf: 'center', overflow: 'hidden', backgroundColor: emerald.window }}>
+    <View style={{ width, height: SCENE * px, alignSelf: 'center', overflow: 'hidden', borderRadius: radius.lg, backgroundColor: colors.surface }}>
       <View style={{ position: 'absolute' }}>
         {slice(0, FIELD.cut, 'top')}
         {Array.from({ length: MORE }, (_, i) => slice(FIELD.cut, FIELD.line, String(i)))}

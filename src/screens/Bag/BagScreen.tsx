@@ -2,13 +2,13 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmText } from '@/components/emerald/EmText';
-import { EmButton, EmHeader, EmWindow } from '@/components/emerald/kit';
-import { Pockets } from '@/components/Pockets';
+import { HeaderIcon } from '@/components/HeaderIcon';
+import { ItemAbout, Money, Pockets } from '@/components/Pockets';
 import { PokemonSheet } from '@/components/PokemonSheet';
-import { Sprite } from '@/components/Sprite';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Screen } from '@/components/ui/Screen';
 import { useItemTexts } from '@/components/useItemTexts';
 import { useData } from '@/data/changes';
 import { gameRepository } from '@/data/repositories/GameRepository';
@@ -19,13 +19,13 @@ import { canHold, Item, itemOf, Pocket, treat } from '@/domain/game/items';
 import { levelOf } from '@/domain/game/levels';
 import type { OwnedPokemon } from '@/domain/models';
 import { MAX_LEVEL, speciesName } from '@/domain/pokedex';
-import { formatMoney } from '@/utils/format';
+import { useTheme } from '@/theme/ThemeProvider';
 
 type Way = 'use' | 'give' | 'teach';
 
 /** Everything picked up or bought, by pocket. */
 export function BagScreen() {
-  const insets = useSafeAreaInsets();
+  const { spacing } = useTheme();
   const { t } = useTranslation();
   const navigation = useNavigation();
   const items = useItemTexts();
@@ -60,8 +60,24 @@ export function BagScreen() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <EmHeader title={t('tabs.bag')} onBack={navigation.goBack} />
+    <Screen
+      title={t('tabs.bag')}
+      onBack={navigation.goBack}
+      headerIcon={<HeaderIcon item="soot-sack" />}
+      scroll={false}
+      footer={
+        chosen ? (
+          <Card>
+            <ItemAbout item={chosen.key} more={chosen.pocket === 'battle' ? t('bag.inBattle') : ''} />
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              {chosen.remedy || chosen.pocket === 'stone' ? <Button label={t('bag.use')} variant="primary" onPress={() => setWay('use')} style={{ flex: 1 }} /> : null}
+              {chosen.pocket === 'machine' ? <Button label={t('bag.teach')} variant="primary" onPress={() => setWay('teach')} style={{ flex: 1 }} /> : null}
+              {canHold(chosen) ? <Button label={t('bag.give')} onPress={() => setWay('give')} style={{ flex: 1 }} /> : null}
+            </View>
+          </Card>
+        ) : undefined
+      }
+    >
       <Pockets
         pocket={pocket}
         onPocket={(next) => {
@@ -73,33 +89,9 @@ export function BagScreen() {
         chosen={chosenKey}
         onChoose={(item) => setChosen(item.key)}
         empty={t(mine.length === 0 ? 'bag.empty' : 'bag.nothingHere')}
-        footer={
-          <View style={{ padding: 8, paddingBottom: insets.bottom + 8 }}>
-            <EmWindow style={{ minHeight: 116, gap: 8 }}>
-              {chosen ? (
-                <>
-                  <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                    <Sprite kind="item" name={items.picture(chosen.key)} size={48} />
-                    <EmText size={20} style={{ flex: 1 }}>{[items.about(chosen.key), chosen.pocket === 'battle' ? t('bag.inBattle') : ''].filter(Boolean).join('. ')}</EmText>
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    {chosen.remedy || chosen.pocket === 'stone' ? <EmButton label={t('bag.use')} onPress={() => setWay('use')} style={{ flex: 1 }} /> : null}
-                    {chosen.pocket === 'machine' ? <EmButton label={t('bag.teach')} onPress={() => setWay('teach')} style={{ flex: 1 }} /> : null}
-                    {canHold(chosen) ? <EmButton label={t('bag.give')} onPress={() => setWay('give')} style={{ flex: 1 }} /> : null}
-                  </View>
-                </>
-              ) : (
-                <EmText size={22}>{t('bag.choose')}</EmText>
-              )}
-            </EmWindow>
-          </View>
-        }
       >
-        <EmWindow>
-          <EmText size={18}>{t('home.money')}</EmText>
-          <EmText size={24} style={{ textAlign: 'right' }}>{formatMoney(money)}</EmText>
-        </EmWindow>
-        <EmButton label={t('shop.title')} onPress={() => navigation.navigate('Shop')} />
+        <Money amount={money} />
+        <Button label={t('shop.title')} onPress={() => navigation.navigate('Shop')} />
       </Pockets>
       <PokemonSheet
         visible={chosen !== null && way !== null}
@@ -109,6 +101,6 @@ export function BagScreen() {
         onPick={(one) => chosen && pick(chosen, one)}
         onClose={close}
       />
-    </View>
+    </Screen>
   );
 }

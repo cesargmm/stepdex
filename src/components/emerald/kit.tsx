@@ -1,15 +1,15 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, StyleProp, View, ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image, Pressable, View } from 'react-native';
 
+import { AppText } from '@/components/ui/AppText';
 import { fighterOf } from '@/domain/game/condition';
 import { levelOf } from '@/domain/game/levels';
 import type { OwnedPokemon } from '@/domain/models';
 import { PokemonType, speciesName } from '@/domain/pokedex';
 import { ICON_SPRITES, INTERFACE_SPRITES } from '@/services/sprites/registry.generated';
 import { emerald, STATUS_COLORS, TYPE_COLORS } from '@/theme/emerald';
-import { kitLabels } from '@/theme/kitConfig';
+import { useTheme } from '@/theme/ThemeProvider';
 
 import { EmText } from './EmText';
 
@@ -23,38 +23,10 @@ export function MonIcon({ species, size, frame = 0, dimmed = false }: { species:
   return <Image source={ICON_SPRITES[species]?.[frame]} fadeDuration={0} accessible={false} style={{ width: size, height: size, opacity: dimmed ? 0.45 : 1 }} />;
 }
 
-/** Lines over the whole of its parent. */
-export function Lines({ name }: { name: 'lines-male' | 'lines-female' | 'lines-team' | 'lines-frame' }) {
-  return <Image source={INTERFACE_SPRITES[name]} resizeMode="repeat" fadeDuration={0} accessible={false} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />;
-}
-
-interface BoxProps {
-  children?: React.ReactNode;
-  style?: StyleProp<ViewStyle>;
-}
-
-/** The game's white window. */
-export function EmWindow({ children, style }: BoxProps) {
-  return (
-    <View style={{ backgroundColor: emerald.windowDark, borderRadius: 7, padding: 2 }}>
-      <View style={{ backgroundColor: emerald.windowEdge, borderRadius: 5, padding: 3 }}>
-        <View style={{ backgroundColor: emerald.windowRim, borderRadius: 3, padding: 2 }}>
-          <View style={[{ backgroundColor: emerald.window, borderRadius: 2, padding: 8 }, style]}>{children}</View>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/** The window where a battle is told. */
-export function MessageBox({ children, style }: BoxProps) {
-  return (
-    <View style={{ backgroundColor: emerald.windowDark, padding: 3 }}>
-      <View style={{ backgroundColor: emerald.messageRim, borderRadius: 10, paddingVertical: 3, paddingHorizontal: 9 }}>
-        <View style={[{ backgroundColor: emerald.messageDark, borderRadius: 7, borderWidth: 2, borderColor: emerald.message, paddingHorizontal: 12, paddingVertical: 8 }, style]}>{children}</View>
-      </View>
-    </View>
-  );
+/** Where a Pokémon's or an item's drawing stands, in the theme's own soft green. */
+export function Portrait({ size, children }: { size: number; children?: React.ReactNode }) {
+  const { colors, radius } = useTheme();
+  return <View style={{ width: size, height: size, borderRadius: radius.md, backgroundColor: colors.grass, alignItems: 'center', justifyContent: 'center' }}>{children}</View>;
 }
 
 /** A label of colour with white letters: a type, a state. */
@@ -99,101 +71,14 @@ export function Bar({ share, kind = 'hp', label, height = 6 }: { share: number; 
   );
 }
 
-export function GenderMark({ gender, size = 24 }: { gender: string | null; size?: number }) {
+export function GenderMark({ gender }: { gender: string | null }) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   if (!gender) return null;
   return (
-    <EmText size={size} color={gender === 'male' ? emerald.blue : emerald.red} accessibilityLabel={t(`pokemon.gender.${gender}`)}>
+    <AppText variant="title" color={gender === 'male' ? colors.exp : colors.danger} accessibilityLabel={t(`pokemon.gender.${gender}`)}>
       {gender === 'male' ? '♂' : '♀'}
-    </EmText>
-  );
-}
-
-interface ButtonProps {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  color?: string;
-  /** For one of several of which one is in force. */
-  selected?: boolean;
-  accessibilityLabel?: string;
-  style?: StyleProp<ViewStyle>;
-}
-
-/** The violet button of the game's menus. */
-export function EmButton({ label, onPress, disabled = false, color = emerald.button, selected, accessibilityLabel = label, style }: ButtonProps) {
-  return (
-    <Pressable
-      onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled, selected }}
-      style={({ pressed }) => [
-        {
-          minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, borderWidth: 3, borderColor: emerald.buttonEdge,
-          backgroundColor: disabled ? emerald.buttonOff : color, opacity: pressed ? 0.7 : 1,
-        },
-        style,
-      ]}
-    >
-      <EmText color={emerald.light} size={22} style={{ textAlign: 'center' }}>
-        {label}
-      </EmText>
-    </Pressable>
-  );
-}
-
-interface HeaderProps {
-  title: string;
-  onBack?: () => void;
-  right?: React.ReactNode;
-}
-
-/** The violet band at the top of the game's screens. */
-export function EmHeader({ title, onBack, right }: HeaderProps) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={{ paddingTop: insets.top, backgroundColor: emerald.header, borderBottomWidth: 3, borderBottomColor: emerald.windowDark }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 8, gap: 4 }}>
-        {onBack ? (
-          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={kitLabels().back} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-            <EmText size={26} color={emerald.light} style={{ transform: [{ scaleX: -1 }] }}>
-              ▶
-            </EmText>
-          </Pressable>
-        ) : null}
-        <EmText size={28} color={emerald.light} numberOfLines={1} accessibilityRole="header" style={{ flex: 1, marginLeft: onBack ? 0 : 8 }}>
-          {title}
-        </EmText>
-        {right}
-      </View>
-    </View>
-  );
-}
-
-/** A title on its colour and what goes under it, as in a Pokémon's pages. */
-export function Section({ title, color, children }: { title: string; color: string; children: React.ReactNode }) {
-  return (
-    <View>
-      <View style={{ backgroundColor: color, alignSelf: 'flex-start', minWidth: '45%', paddingHorizontal: 14, borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
-        <EmText size={22} color={emerald.light} accessibilityRole="header">
-          {title.toUpperCase()}
-        </EmText>
-      </View>
-      <View style={{ backgroundColor: emerald.paper, borderRadius: 6, borderTopLeftRadius: 0, borderWidth: 2, borderColor: color, overflow: 'hidden' }}>{children}</View>
-    </View>
-  );
-}
-
-/** A name on its colour and what it is, on white. */
-export function Fact({ label, value, color, children }: { label: string; value?: string; color: string; children?: React.ReactNode }) {
-  return (
-    <View style={{ flexDirection: 'row', minHeight: 34 }}>
-      <View style={{ width: '42%', backgroundColor: color, justifyContent: 'center', paddingHorizontal: 10 }}>
-        <EmText size={20}>{label}</EmText>
-      </View>
-      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4 }}>
-        {value === undefined ? null : <EmText size={20} style={{ flexShrink: 1 }}>{value}</EmText>}
-        {children}
-      </View>
-    </View>
+    </AppText>
   );
 }
 
@@ -209,31 +94,32 @@ interface SlotProps {
   onPress: () => void;
 }
 
-/** One Pokémon of the team's screen. */
+/** One Pokémon of the team: the small one, its bar and its state. */
 export function MonSlot({ species, level, hp, full, status, shiny = false, detail, disabled = false, onPress }: SlotProps) {
   const { t } = useTranslation();
+  const { colors, radius, spacing } = useTheme();
   const state = hp === 0 ? 'fainted' : status;
   return (
     <Pressable
       onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }}
       accessibilityLabel={[speciesName(species), t('pokemon.atLevel', { level }), `${hp}/${full}`, detail].filter(Boolean).join(', ')}
       style={({ pressed }) => ({
-        flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, borderRadius: 8, borderWidth: 3, borderColor: emerald.slotEdge, borderTopColor: emerald.slotLight,
-        backgroundColor: hp === 0 ? emerald.slotFainted : pressed ? emerald.slotLight : emerald.slot, opacity: disabled ? 0.55 : 1,
+        flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, borderRadius: radius.md,
+        backgroundColor: pressed ? colors.border : colors.surfaceSunken, opacity: disabled ? 0.5 : 1,
       })}
     >
-      <MonIcon species={species} size={56} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <EmText size={22} color={emerald.light} numberOfLines={1} style={{ flex: 1 }}>{`${speciesName(species)}${shiny ? ` · ${t('pokemon.shiny')}` : ''}`}</EmText>
-          <EmText size={22} color={emerald.light}>{t('pokemon.atLevel', { level })}</EmText>
+      <MonIcon species={species} size={56} dimmed={hp === 0} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <AppText variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{`${speciesName(species)}${shiny ? ` · ${t('pokemon.shiny')}` : ''}`}</AppText>
+          <AppText variant="number">{t('pokemon.atLevel', { level })}</AppText>
         </View>
         <Bar share={hp / full} label={`${speciesName(species)}: ${hp}/${full}`} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           {state ? <StatusTag status={state} /> : <View />}
-          <EmText size={20} color={emerald.light}>{`${hp}/${full}`}</EmText>
+          <AppText variant="numberSmall" color={colors.textMuted}>{`${hp}/${full}`}</AppText>
         </View>
-        {detail ? <EmText size={17} color={emerald.light}>{detail}</EmText> : null}
+        {detail ? <AppText variant="caption" color={colors.textMuted}>{detail}</AppText> : null}
       </View>
     </Pressable>
   );

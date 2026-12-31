@@ -1,29 +1,14 @@
 import type { PokemonType } from '@/domain/pokedex';
 
 /**
- * The colours of Pokémon Emerald's own screens, read from its palettes. Boxes, a Pokémon, attacks,
- * battles and the bag look like the game in every theme, so these do not change with it.
+ * The colours inside the game's own pieces: a health box, a type's label, a bar. They are part of a
+ * drawing, like a sprite's, so they are the same in every theme. Everything around them uses the theme.
  */
 export const emerald = {
   /** Letters and their shadow, on light and on dark. */
-  ink: '#5A5252', inkShadow: '#D5CDD5', light: '#FFFFFF', lightShadow: '#5A5A6A',
-  red: '#D53929', blue: '#2952B4',
-  /** The white window with a violet edge. */
-  window: '#FFFFFF', windowEdge: '#52629C', windowRim: '#A4B4DE', windowDark: '#4A4152', pressed: '#D5DEF6',
-  /** What is said in a battle. */
-  message: '#6AA4A4', messageDark: '#2F6266', messageRim: '#D54A39',
-  health: '#FFFFDE', healthTrack: '#506858', hpGreen: '#5ACD73', hpYellow: '#E6B400', hpRed: '#E65A39', exp: '#41A4F6', gold: '#F6BD20', tag: '#4A5A52',
-  /** A Pokémon's three pages. */
-  header: '#BD6AD5', headerLight: '#D594F6', headerPale: '#FFE6FF',
-  picture: '#9CDEA4', pictureEdge: '#5AAC83',
-  info: '#318B73', infoTitle: '#629CDE', infoLabel: '#9CDEA4',
-  skills: '#735AD5', skillsTitle: '#D5A400', skillsLabel: '#CDDE7B',
-  moves: '#5229C5', movesTitle: '#D520D5', movesLabel: '#ACDEDE',
-  paper: '#F6FFF6',
-  bagEdge: '#295273', bagDark: '#293941', bagList: '#FFFFCD', bagRim: '#FFE68B',
-  slot: '#6AACE6', slotEdge: '#294A83', slotLight: '#9CD5F6', slotFainted: '#D57B6A',
-  storage: '#5A7BA4', storageDark: '#394A62', storageLight: '#A4C5E6',
-  button: '#735AB4', buttonEdge: '#4A4152', buttonOff: '#9C949C',
+  ink: '#5A5252', inkShadow: '#D5CDD5', light: '#FFFFFF', lightShadow: '#5A5A6A', gold: '#F6BD20',
+  /** Bars and labels. */
+  tag: '#4A5A52', healthTrack: '#506858', hpGreen: '#5ACD73', hpYellow: '#E6B400', hpRed: '#E65A39', exp: '#41A4F6',
 } as const;
 
 /** The label of each type (graphics/types), with white letters. */

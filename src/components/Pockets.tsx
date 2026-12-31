@@ -1,17 +1,22 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
-import { EmText } from '@/components/emerald/EmText';
-import { Lines, Piece } from '@/components/emerald/kit';
+import { Piece } from '@/components/emerald/kit';
 import { ItemRow } from '@/components/ItemRow';
+import { Sprite } from '@/components/Sprite';
+import { AppText } from '@/components/ui/AppText';
+import { Card } from '@/components/ui/Card';
+import { IconButton } from '@/components/ui/IconButton';
 import { useAvatar } from '@/components/useAvatar';
+import { useItemTexts } from '@/components/useItemTexts';
 import { bagOf } from '@/domain/avatars';
 import type { Item, Pocket } from '@/domain/game/items';
 import type { INTERFACE_SPRITES } from '@/services/sprites/registry.generated';
-import { emerald } from '@/theme/emerald';
+import { useTheme } from '@/theme/ThemeProvider';
+import { formatMoney } from '@/utils/format';
 
-export const POCKETS: readonly Pocket[] = ['medicine', 'battle', 'held', 'stone', 'machine', 'treasure'];
+const POCKETS: readonly Pocket[] = ['medicine', 'battle', 'held', 'stone', 'machine', 'treasure'];
 
 interface Props {
   pocket: Pocket;
@@ -24,57 +29,76 @@ interface Props {
   empty: string;
   /** Next to the bag. */
   children: React.ReactNode;
-  /** Under the list: what the chosen one is and what can be done with it. */
-  footer?: React.ReactNode;
 }
 
-/** The game's bag, open by the pocket that is shown. */
-export function Pockets({ pocket, onPocket, list, valueOf, chosen, onChoose, empty, children, footer }: Props) {
+/** The game's bag, open by the pocket that is shown, and what there is in it. */
+export function Pockets({ pocket, onPocket, list, valueOf, chosen, onChoose, empty, children }: Props) {
+  const { colors, spacing } = useTheme();
   const { t } = useTranslation();
   const bag = bagOf(useAvatar());
   const at = POCKETS.indexOf(pocket);
-  const turn = (by: number) => onPocket(POCKETS[(at + by + POCKETS.length) % POCKETS.length]);
   const some = list.filter((item) => item.pocket === pocket);
   const arrow = (by: 1 | -1) => (
-    <Pressable
-      onPress={() => turn(by)} accessibilityRole="button" accessibilityLabel={t(by === 1 ? 'bag.nextPocket' : 'bag.previousPocket')}
-      style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <EmText size={26} color={emerald.red} shadow={emerald.bagList} style={by === -1 ? { transform: [{ scaleX: -1 }] } : undefined}>
-        ▶
-      </EmText>
-    </Pressable>
+    <IconButton
+      icon={by === 1 ? 'chevron-forward' : 'chevron-back'}
+      accessibilityLabel={t(by === 1 ? 'bag.nextPocket' : 'bag.previousPocket')}
+      onPress={() => onPocket(POCKETS[(at + by + POCKETS.length) % POCKETS.length])}
+    />
   );
   return (
-    <View style={{ flex: 1 }}>
-      <Lines name={`lines-${bag}`} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 8, gap: 8 }}>
+    <View style={{ flex: 1, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md }}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', padding: spacing.md }}>
         <Piece name={`bag-${bag}-${at}` as keyof typeof INTERFACE_SPRITES} width={128} />
-        <View style={{ flex: 1, gap: 8 }}>{children}</View>
-      </View>
-      <View style={{ flex: 1, marginHorizontal: 8, borderRadius: 8, borderWidth: 3, borderColor: emerald.bagDark, backgroundColor: emerald.bagEdge, padding: 3 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: emerald.bagRim, borderTopLeftRadius: 4, borderTopRightRadius: 4 }}>
+        <View style={{ flex: 1, gap: spacing.sm }}>{children}</View>
+      </Card>
+      <Card style={{ flex: 1, padding: spacing.sm, gap: spacing.xs }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           {arrow(-1)}
-          <View style={{ flex: 1, alignItems: 'center' }}>
-            <EmText size={25} accessibilityRole="header" accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit>
+          <View style={{ flex: 1, alignItems: 'center', gap: spacing.xs }}>
+            <AppText variant="heading" accessibilityRole="header" accessibilityLiveRegion="polite" numberOfLines={1}>
               {t(`bag.pocket.${pocket}`)}
-            </EmText>
-            <View style={{ flexDirection: 'row', gap: 7, paddingBottom: 4 }}>
+            </AppText>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
               {POCKETS.map((one) => (
-                <View key={one} style={{ width: 8, height: 8, backgroundColor: one === pocket ? emerald.red : emerald.bagEdge }} />
+                <View key={one} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: one === pocket ? colors.primary : colors.border }} />
               ))}
             </View>
           </View>
           {arrow(1)}
         </View>
-        <ScrollView key={pocket} style={{ flex: 1, backgroundColor: emerald.bagList }}>
-          {some.length === 0 ? <EmText size={22} style={{ padding: 14 }}>{empty}</EmText> : null}
+        <ScrollView key={pocket} style={{ flex: 1 }}>
+          {some.length === 0 ? <AppText color={colors.textMuted} style={{ padding: spacing.md }}>{empty}</AppText> : null}
           {some.map((item) => (
             <ItemRow key={item.key} item={item.key} value={valueOf(item)} selected={item.key === chosen} onPress={() => onChoose(item)} />
           ))}
         </ScrollView>
+      </Card>
+    </View>
+  );
+}
+
+export function Money({ amount }: { amount: number }) {
+  const { colors } = useTheme();
+  const { t } = useTranslation();
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <AppText variant="caption" color={colors.textMuted}>{t('home.money')}</AppText>
+      <AppText variant="numberLarge" numberOfLines={1} adjustsFontSizeToFit>{formatMoney(amount)}</AppText>
+    </View>
+  );
+}
+
+/** What the chosen item is. */
+export function ItemAbout({ item, more }: { item: string; more: string }) {
+  const { colors, spacing } = useTheme();
+  const items = useItemTexts();
+  return (
+    <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+      <Sprite kind="item" name={items.picture(item)} size={48} />
+      <View style={{ flex: 1 }}>
+        <AppText variant="bodyStrong">{items.name(item)}</AppText>
+        <AppText variant="caption" color={colors.textMuted}>{[items.about(item), more].filter(Boolean).join('. ')}</AppText>
       </View>
-      {footer}
     </View>
   );
 }

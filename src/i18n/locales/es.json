@@ -236,13 +236,7 @@
       "female": "hembra"
     },
     "expShort": "EXP",
-    "type": "Tipo",
     "profile": "Perfil",
-    "page": {
-      "info": "Info. Pokémon",
-      "skills": "Habilidades Pokémon",
-      "moves": "Mov. de combate"
-    },
     "tab": {
       "info": "Info",
       "skills": "Datos",
@@ -666,8 +660,7 @@
     },
     "nextPocket": "Bolsillo siguiente",
     "previousPocket": "Bolsillo anterior",
-    "nothingHere": "No hay nada en este bolsillo.",
-    "choose": "Elige un objeto."
+    "nothingHere": "No hay nada en este bolsillo."
   },
   "shop": {
     "title": "Tienda",
@@ -686,7 +679,9 @@
     "power": "Potencia {{value}}",
     "status": "Estado",
     "accuracy": "Precisión {{value}}",
-    "points": "PP {{left}}/{{full}}"
+    "points": "PP {{left}}/{{full}}",
+    "swap": "Toca dos ataques para cambiarlos de sitio.",
+    "swapWith": "Toca el otro ataque."
   },
   "stat": {
     "hp": "PS",

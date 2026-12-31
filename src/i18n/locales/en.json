@@ -236,13 +236,7 @@
       "female": "female"
     },
     "expShort": "EXP",
-    "type": "Type",
     "profile": "Profile",
-    "page": {
-      "info": "Pokémon info",
-      "skills": "Pokémon skills",
-      "moves": "Battle moves"
-    },
     "tab": {
       "info": "Info",
       "skills": "Skills",
@@ -666,8 +660,7 @@
     },
     "nextPocket": "Next pocket",
     "previousPocket": "Previous pocket",
-    "nothingHere": "There is nothing in this pocket.",
-    "choose": "Choose an item."
+    "nothingHere": "There is nothing in this pocket."
   },
   "shop": {
     "title": "Shop",
@@ -686,7 +679,9 @@
     "power": "Power {{value}}",
     "status": "Status",
     "accuracy": "Accuracy {{value}}",
-    "points": "PP {{left}}/{{full}}"
+    "points": "PP {{left}}/{{full}}",
+    "swap": "Tap two moves to swap them.",
+    "swapWith": "Now tap the other move."
   },
   "stat": {
     "hp": "HP",

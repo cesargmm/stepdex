@@ -33,6 +33,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, a
             onPress={() => onChange(option.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
+            accessibilityLabel={option.label}
             style={{
               flex: 1,
               minHeight: sizes.touch - 8,

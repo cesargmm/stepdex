@@ -5,6 +5,7 @@ import { AccessibilityInfo, Animated, GestureResponderEvent, Image, PanResponder
 import { EmText } from '@/components/emerald/EmText';
 import { MonIcon, Piece } from '@/components/emerald/kit';
 import { Sprite } from '@/components/Sprite';
+import { AppText } from '@/components/ui/AppText';
 import { useScrollLock } from '@/components/ui/scrollLock';
 import type { Box } from '@/data/repositories/GameRepository';
 import { BOX_COLUMNS, BOX_ROWS } from '@/domain/boxes';
@@ -13,6 +14,7 @@ import type { OwnedPokemon } from '@/domain/models';
 import { speciesName } from '@/domain/pokedex';
 import { WALLPAPER_SPRITES } from '@/services/sprites/registry.generated';
 import { emerald } from '@/theme/emerald';
+import { useTheme } from '@/theme/ThemeProvider';
 
 interface Props {
   box: Box;
@@ -34,6 +36,8 @@ interface Props {
 
 /** The background is 160×144 pixels and the Pokémon stand on this part of it. */
 const PIXELS = { width: 160, height: 144, left: 8, top: 31, right: 152, bottom: 137, plate: 22, icon: 32 };
+/** How far under the middle of its file a small Pokémon is. */
+const ICON_LOW = 4;
 const LONG_PRESS_MS = 280;
 /** Holding a Pokémon this close to a side of the box turns the page. */
 const EDGE_DP = 20;
@@ -44,6 +48,7 @@ const RELEASE_MS = 60;
 /** One box: tap to choose, hold and drag to move, hold at a side to go to the next box. */
 export function BoxGrid({ box, name, owned, counts, all, partnerId, selectedId, width, onPick, onMove, onTurn }: Props) {
   const { t } = useTranslation();
+  const { colors, radius } = useTheme();
   const lockScroll = useScrollLock();
   const [carried, setCarried] = useState<string | null>(null);
   const frame = useRef<React.ComponentRef<typeof View>>(null);
@@ -54,8 +59,10 @@ export function BoxGrid({ box, name, owned, counts, all, partnerId, selectedId, 
   const grid = { left: PIXELS.left * scale, top: PIXELS.top * scale };
   const slotWidth = ((PIXELS.right - PIXELS.left) * scale) / BOX_COLUMNS;
   const slotHeight = ((PIXELS.bottom - PIXELS.top) * scale) / BOX_ROWS;
-  // As in the game, each is larger than its place and covers part of the next.
+  // As in the game, each is larger than its place. Its drawing is in the lower part, so it goes up to stand in the middle.
   const sprite = PIXELS.icon * scale;
+  const iconLeft = (slotWidth - sprite) / 2;
+  const iconTop = (slotHeight - sprite) / 2 - ICON_LOW * scale;
 
   // The responder is made once, so it reads what changes from here.
   const drag = useRef({ id: null as string | null, moving: false, origin: { x: 0, y: 0 }, turning: undefined as ReturnType<typeof setInterval> | undefined });
@@ -165,34 +172,35 @@ export function BoxGrid({ box, name, owned, counts, all, partnerId, selectedId, 
             top: grid.top + Math.floor(mine.slot / BOX_COLUMNS) * slotHeight,
             width: slotWidth,
             height: slotHeight,
-            alignItems: 'center',
-            justifyContent: 'center',
             opacity: mine.id !== carried ? 1 : mine.box === box.box ? 0.25 : 0,
           }}
         >
-          <MonIcon species={mine.species} size={sprite} />
+          {/* What sticks out must not take the touches of its neighbours. */}
+          <View pointerEvents="none" style={{ position: 'absolute', left: iconLeft, top: iconTop }}>
+            <MonIcon species={mine.species} size={sprite} />
+          </View>
           {mine.id === partnerId ? (
-            <View style={{ position: 'absolute', left: 0, top: 0, backgroundColor: emerald.window, borderRadius: 10, padding: 2 }}>
+            <View style={{ position: 'absolute', left: 0, top: 0, backgroundColor: colors.surface, borderRadius: radius.pill, padding: 2 }}>
               <Sprite kind="item" name="vs-seeker" size={16} />
             </View>
           ) : null}
           {mine.shiny ? (
             // The small ones have no colours of their own.
-            <EmText size={20} color={emerald.gold} shadow={emerald.windowDark} style={{ position: 'absolute', right: 2, top: 0 }}>
+            <EmText size={20} color={emerald.gold} shadow={emerald.lightShadow} style={{ position: 'absolute', right: 2, top: 0 }}>
               ★
             </EmText>
           ) : null}
           {count > 1 ? (
-            <View style={{ position: 'absolute', right: 0, bottom: 0, minWidth: 20, alignItems: 'center', backgroundColor: emerald.windowDark, borderRadius: 6, paddingHorizontal: 4 }}>
-              <EmText size={16} color={emerald.light}>
+            <View style={{ position: 'absolute', right: 0, bottom: 0, minWidth: 20, alignItems: 'center', backgroundColor: colors.text, borderRadius: radius.pill, paddingHorizontal: 5 }}>
+              <AppText variant="numberSmall" color={colors.surface}>
                 {count}
-              </EmText>
+              </AppText>
             </View>
           ) : null}
         </Pressable>
         );
       })}
-      {picked && !inHand ? <Hand left={grid.left + (picked.slot % BOX_COLUMNS) * slotWidth + (slotWidth - sprite) / 2} top={grid.top + Math.floor(picked.slot / BOX_COLUMNS) * slotHeight - sprite * 0.55} size={sprite} /> : null}
+      {picked && !inHand ? <Hand left={grid.left + (picked.slot % BOX_COLUMNS) * slotWidth + iconLeft} top={grid.top + Math.floor(picked.slot / BOX_COLUMNS) * slotHeight - sprite * 0.6} size={sprite} /> : null}
       {inHand ? (
         <Animated.View pointerEvents="none" style={{ position: 'absolute', transform: [...position.getTranslateTransform(), { scale: 1.25 }] }}>
           <MonIcon species={inHand.species} size={sprite} />
@@ -204,9 +212,10 @@ export function BoxGrid({ box, name, owned, counts, all, partnerId, selectedId, 
 }
 
 function Turn({ by, label, onTurn }: { by: 1 | -1; label: string; onTurn: (by: 1 | -1) => void }) {
+  const { colors } = useTheme();
   return (
-    <Pressable onPress={() => onTurn(by)} accessibilityRole="button" accessibilityLabel={label} style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center' }}>
-      <EmText size={28} color={emerald.light} style={by === -1 ? { transform: [{ scaleX: -1 }] } : undefined}>
+    <Pressable onPress={() => onTurn(by)} accessibilityRole="button" accessibilityLabel={label} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+      <EmText size={28} color={colors.text} shadow={null} style={by === -1 ? { transform: [{ scaleX: -1 }] } : undefined}>
         ▶
       </EmText>
     </Pressable>

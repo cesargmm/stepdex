@@ -149,7 +149,7 @@ describe.each(['es', 'en'])('in %s', (language) => {
     for (const expected of [t('trainer.title'), t('gym.title'), t('legendary.title'), '0/8', 'Centro, Prueba']) expect(battles).toContain(expected);
     const battle = await draw(<BattleScreen />, { kind: 'trainer', id: 't' });
     expect(battle).toContain(i18n.t('battle.challenge', { rival: t(`trainer.class.${trainerOpponent(gameRepository.challenges()[0]).look}`) }));
-    for (const expected of ['fight', 'bag', 'switch', 'run']) expect(battle).toContain(t(`battle.${expected}`).toUpperCase());
+    for (const expected of ['fight', 'bag', 'switch', 'run']) expect(battle).toContain(t(`battle.${expected}`));
     // A legendary whose zone is not complete, and a trainer that does not exist.
     const { species } = cityRepository.landmarks(cityRepository.active()!.id)[0];
     expect(await draw(<BattleScreen />, { kind: 'legendary', species })).toContain(t('battle.gone'));
@@ -177,7 +177,7 @@ describe.each(['es', 'en'])('in %s', (language) => {
     expect(chosen).toContain(t('bag.use'));
     expect(await draw(<ShopScreen />)).toContain(t('shop.title'));
     const moves = await draw(<MovesScreen />, { id: gameRepository.owned()[0].id });
-    expect(moves).toContain(t('pokemon.nowKnows').toUpperCase());
+    expect(moves).toContain(t('pokemon.nowKnows'));
   });
 
   it('says something of everything that happens in a battle, and of every item', async () => {
@@ -197,8 +197,8 @@ describe.each(['es', 'en'])('in %s', (language) => {
   it('shows one Pokémon and the moment it evolves', async () => {
     const id = gameRepository.owned()[1].id;
     expect(await draw(<PokemonScreen />, { id })).toContain(t('pokemon.makePartner'));
-    expect(await draw(<PokemonScreen />, { id }, [t('pokemon.page.skills')])).toContain(t('stat.speed'));
-    expect(await draw(<PokemonScreen />, { id }, [t('pokemon.page.moves')])).toContain(t('pokemon.changeMoves'));
+    expect(await draw(<PokemonScreen />, { id }, [t('pokemon.tab.skills')])).toContain(t('stat.speed'));
+    expect(await draw(<PokemonScreen />, { id }, [t('pokemon.tab.moves')])).toContain(t('pokemon.changeMoves'));
     const state = (species: number, name: string) => ({ species, name, level: 16 });
     const change = { kind: 'level' as const, from: { ...state(258, 'Mudkip'), level: 15 }, to: state(258, 'Mudkip') };
     expect(await draw(<LevelUpOverlay change={change} onClose={() => {}} />)).toContain('Lv');

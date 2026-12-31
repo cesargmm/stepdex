@@ -2,29 +2,30 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmText } from '@/components/emerald/EmText';
-import { EmButton, EmHeader, EmWindow } from '@/components/emerald/kit';
-import { Pockets } from '@/components/Pockets';
-import { Sprite } from '@/components/Sprite';
+import { HeaderIcon } from '@/components/HeaderIcon';
+import { ItemAbout, Money, Pockets } from '@/components/Pockets';
+import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { IconButton } from '@/components/ui/IconButton';
+import { Screen } from '@/components/ui/Screen';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useHere } from '@/components/useHere';
-import { useItemTexts } from '@/components/useItemTexts';
 import { useData } from '@/data/changes';
 import { gameRepository } from '@/data/repositories/GameRepository';
 import { Item, itemOf, onSale, Pocket, sellPrice } from '@/domain/game/items';
 import { useWalk } from '@/services/walk/useWalk';
-import { emerald } from '@/theme/emerald';
+import { useTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/utils/format';
 
 const MOST = 99;
 
 /** Buying and selling, only from a hexagon with shops. */
 export function ShopScreen() {
-  const insets = useSafeAreaInsets();
+  const { colors, spacing } = useTheme();
   const { t } = useTranslation();
   const navigation = useNavigation();
-  const items = useItemTexts();
   const { walk } = useWalk();
   const { shop } = useHere(walk?.state);
   const { bag, money, badges } = useData(() => ({ bag: gameRepository.bag(), money: gameRepository.profile().money, badges: gameRepository.badges() }), []);
@@ -50,8 +51,25 @@ export function ShopScreen() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <EmHeader title={t('shop.title')} onBack={navigation.goBack} />
+    <Screen
+      title={t('shop.title')}
+      onBack={navigation.goBack}
+      headerIcon={<HeaderIcon item="coin-case" />}
+      scroll={false}
+      footer={
+        shop && chosen ? (
+          <Card>
+            <ItemAbout item={chosen.key} more={t('shop.have', { count: bag[chosen.key] ?? 0 })} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
+              <IconButton icon="remove" accessibilityLabel={t('shop.less')} onPress={() => setAmount(Math.max(1, amount - 1))} style={{ backgroundColor: colors.surfaceSunken }} />
+              <AppText variant="numberLarge" accessibilityLiveRegion="polite" style={{ minWidth: 64, textAlign: 'center' }}>{amount}</AppText>
+              <IconButton icon="add" accessibilityLabel={t('shop.more')} onPress={() => setAmount(Math.max(1, Math.min(most, amount + 1)))} style={{ backgroundColor: colors.surfaceSunken }} />
+            </View>
+            <Button label={t(buying ? 'shop.buyFor' : 'shop.sellFor', { price: formatMoney(priceOf(chosen) * amount) })} variant="primary" disabled={amount > most} onPress={deal} />
+          </Card>
+        ) : undefined
+      }
+    >
       <Pockets
         pocket={pocket}
         onPocket={(next) => {
@@ -66,49 +84,10 @@ export function ShopScreen() {
           setAmount(1);
         }}
         empty={t(!shop ? 'shop.closed' : buying ? 'shop.badges' : 'shop.nothing')}
-        footer={shop ? (
-          <View style={{ padding: 8, paddingBottom: insets.bottom + 8 }}>
-            <EmWindow style={{ minHeight: 116, gap: 8 }}>
-              {chosen ? (
-                <>
-                  <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                    <Sprite kind="item" name={items.picture(chosen.key)} size={48} />
-                    <View style={{ flex: 1 }}>
-                      <EmText size={20}>{items.about(chosen.key)}</EmText>
-                      <EmText size={18}>{t('shop.have', { count: bag[chosen.key] ?? 0 })}</EmText>
-                    </View>
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <EmButton label="-" accessibilityLabel={t('shop.less')} onPress={() => setAmount(Math.max(1, amount - 1))} style={{ width: 48 }} />
-                    <EmText size={26} accessibilityLiveRegion="polite" style={{ minWidth: 40, textAlign: 'center' }}>{`×${amount}`}</EmText>
-                    <EmButton label="+" accessibilityLabel={t('shop.more')} onPress={() => setAmount(Math.max(1, Math.min(most, amount + 1)))} style={{ width: 48 }} />
-                    <EmButton
-                      label={t(buying ? 'shop.buyFor' : 'shop.sellFor', { price: formatMoney(priceOf(chosen) * amount) })}
-                      disabled={amount > most}
-                      onPress={deal}
-                      style={{ flex: 1 }}
-                    />
-                  </View>
-                </>
-              ) : (
-                <EmText size={22}>{t('bag.choose')}</EmText>
-              )}
-            </EmWindow>
-          </View>
-        ) : <View style={{ height: insets.bottom + 8 }} />}
       >
-        <EmWindow>
-          <EmText size={18}>{t('home.money')}</EmText>
-          <EmText size={24} style={{ textAlign: 'right' }}>{formatMoney(money)}</EmText>
-        </EmWindow>
-        {shop ? (
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {(['buy', 'sell'] as const).map((one) => (
-              <EmButton key={one} label={t(`shop.${one}`)} selected={side === one} color={side === one ? emerald.red : emerald.button} onPress={() => swap(one)} style={{ flex: 1, paddingHorizontal: 2 }} />
-            ))}
-          </View>
-        ) : null}
+        <Money amount={money} />
+        {shop ? <SegmentedControl options={(['buy', 'sell'] as const).map((value) => ({ value, label: t(`shop.${value}`) }))} value={side} onChange={swap} /> : null}
       </Pockets>
-    </View>
+    </Screen>
   );
 }

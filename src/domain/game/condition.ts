@@ -18,7 +18,11 @@ const full = (id: number): MoveSlot => ({ move: id, pp: move(id).pp });
 export function attacksOf({ species, exp, moves, choseMoves }: OwnedPokemon): MoveSlot[] {
   const saved = (moves ?? []).map(([id, pp]): MoveSlot => ({ move: id, pp }));
   if (choseMoves && saved.length > 0) return saved;
-  return movesOf(species, levelOf(species, exp)).map(({ id }) => saved.find((slot) => slot.move === id) ?? full(id));
+  const best = movesOf(species, levelOf(species, exp)).map(({ id }) => id);
+  const fresh = best.filter((id) => !saved.some((slot) => slot.move === id)).map(full);
+  // In the order they had: a new one takes the place of the one it leaves out.
+  const kept = saved.flatMap((slot) => (best.includes(slot.move) ? slot : (fresh.shift() ?? [])));
+  return [...kept, ...fresh];
 }
 
 export const fighterOf = (mine: OwnedPokemon): Fighter =>

@@ -77,19 +77,22 @@ function cutOut(buffer) {
 }
 for (const { key } of TRAINERS) write(`trainers/${key}.png`, upscale(cutOut(readFileSync(join(SRC, 'trainers', `${key}.png`))), POKEMON_SCALE));
 
+/** Every colour of a PNG, also those that its own drawing does not use: tiles of the other drawing do. */
+function ownPalette(buffer) {
+  const at = buffer.indexOf('PLTE');
+  const length = buffer.readUInt32BE(at - 4);
+  return Array.from({ length: length / 3 }, (_, i) => [...buffer.subarray(at + 4 + i * 3, at + 7 + i * 3)]);
+}
+
 /** A box background as the GBA draws it: 20×18 tiles of 8 px, taken from the frame's drawing and then the pattern's. */
 function wallpaper(name) {
   const [frame, bg] = ['frame', 'bg'].map((file) => {
     const buffer = readFileSync(join(SRC, 'wallpapers', `${name}-${file}.png`));
-    return { ...readIndices(buffer), colors: PNG.sync.read(buffer) };
+    return { ...readIndices(buffer), palette: ownPalette(buffer) };
   });
   const frameTiles = Math.min((frame.width / 8) * (frame.height / 8), WALLPAPER_FRAME_TILES[name]);
   // Each tile says which palette it is painted with: the frame's is number 1 and the pattern's 2.
-  const palettes = [null, frame, bg].map((sheet) => {
-    const palette = [];
-    sheet?.indices.forEach((index, i) => (palette[index] ??= [...sheet.colors.data.subarray(i * 4, i * 4 + 3)]));
-    return palette;
-  });
+  const palettes = [null, frame.palette, bg.palette];
   const map = readFileSync(join(SRC, 'wallpapers', `${name}-tilemap.bin`));
   const out = new PNG({ width: 160, height: 144 });
   for (let cell = 0; cell < map.length / 2; cell += 1) {
@@ -105,7 +108,8 @@ function wallpaper(name) {
       const index = sheet.indices[(Math.floor(at / columns) * 8 + y) * sheet.width + (at % columns) * 8 + x];
       if (index === undefined || index === 0 || !palette[index]) continue;
       const to = (((cell / 20) | 0) * 8 + (i >> 3)) * 160 + (cell % 20) * 8 + (i % 8);
-      out.data.set([...palette[index], 255], to * 4);
+      // Nothing is drawn left of the frame but a loose pixel of the beach's.
+      if (to % 160 > 1) out.data.set([...palette[index], 255], to * 4);
     }
   }
   return out;
@@ -191,13 +195,6 @@ const PIECES = {
   ...Object.fromEntries(['male', 'female'].flatMap((who) => range(POCKETS).map((n) => [`bag-${who}-${n - 1}`, [`bag_${who}`, 0, (n - 1) * 64, 64, 64]]))),
 };
 for (const [name, [file, ...part]] of Object.entries(PIECES)) write(`interface/${name}.png`, upscale(crop(cutColour(`interface/${file}.png`), ...part), POKEMON_SCALE));
-/** Backgrounds of lines, repeated over the screen: the two colours of each. */
-const STRIPES = { 'lines-male': ['d56aff', '4a83ff'], 'lines-female': ['e67b8b', 'a43173'], 'lines-team': ['c5cd7b', 'b4b45a'], 'lines-frame': ['ded5de', 'eee6ee'] };
-for (const [name, pair] of Object.entries(STRIPES)) {
-  const out = new PNG({ width: 8, height: 8 });
-  for (let i = 0; i < 64; i += 1) out.data.set([...Buffer.from(pair[(i >> 4) % 2], 'hex'), 255], i * 4);
-  write(`interface/${name}.png`, out);
-}
 buildFont(readFileSync(join(SRC, 'interface', 'latin_normal.png')), join(OUT, 'interface', 'emerald.otf'));
 
 const items = JSON.parse(readFileSync(join(SERVICE, 'items.json'), 'utf8'));
@@ -255,7 +252,7 @@ ${Object.keys(FIELDS).map((key) => entry('fields', key, `'${key}'`)).join('\n')}
 
 /** Pieces of Emerald's screens. */
 export const INTERFACE_SPRITES = {
-${[...Object.keys(PIECES), ...Object.keys(STRIPES)].map((name) => entry('interface', name, `'${name}'`)).join('\n')}
+${Object.keys(PIECES).map((name) => entry('interface', name, `'${name}'`)).join('\n')}
 };
 export const EMERALD_FONT: number = require('../../../assets/sprites/interface/emerald.otf');
 

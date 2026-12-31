@@ -312,6 +312,17 @@ export const gameRepository = {
     return true;
   },
 
+  /** Two of its attacks change places. It goes on learning by itself if nobody chose them. */
+  swapAttacks(id: string, one: number, other: number): void {
+    const mine = this.pokemon(id);
+    if (!mine) return;
+    const slots = attacksOf(mine);
+    if (!slots[one] || !slots[other] || one === other) return;
+    [slots[one], slots[other]] = [slots[other], slots[one]];
+    change(id, { moves: slots.map((slot) => [slot.move, slot.pp]) });
+    notifyChanged();
+  },
+
   /** A Pokémon Centre: everyone as new. */
   healAll(): void {
     sqliteDb.withTransactionSync(() => this.improve(healed));

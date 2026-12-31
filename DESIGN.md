@@ -5,13 +5,14 @@ Stepdex follows Soft Dex (the `soft-dex-style` skill). This file holds only what
 - **App icon**: the Vs. Seeker, the item that finds trainers by walking, on the graphite circle.
 - **Tabs**: Home (Vs. Seeker), Map (Town Map), Battles (Macho Brace), Boxes (Poké Ball), Pokédex (Scanner). Settings
   (Storage Key) opens from Home.
-- **The game's own screens** (boxes, a Pokémon, its attacks, the bag, the shop, a battle and choosing who you are) look
-  like Emerald: its windows, colours, pictures and font (`theme/emerald.ts`, `components/emerald`). They do not
-  change with the theme. The rest stays in the calm shell.
-- **Boxes**: 6×5 small Pokémon on Emerald's wallpapers, and above them the data of the one under the hand. The first tap
+- **Emerald's pieces, in the app's shell**: boxes, a Pokémon, its attacks, the bag, the shop and battles use the game's
+  drawings (`components/emerald`): small Pokémon, the hand, type and state labels, health bars and boxes, Poké Balls,
+  bags and battlefields. A drawing keeps its own colours and font (`theme/emerald.ts`). Everything around it, like
+  backgrounds, cards, buttons and letters, is the theme's.
+- **Boxes**: 6×5 small Pokémon on Emerald's wallpapers, and above them a card with the one under the hand. The first tap
   points, the second opens, hold and drag moves, holding at a side turns to the next box. A star marks a shiny,
   because the small ones have no colours of their own.
-- **A Pokémon**: the summary's three pages, info, skills and attacks, each in its colour.
+- **A Pokémon**: three parts, as in the game's summary: info, data and attacks. Tapping two attacks swaps them.
 - **You**: eight characters, chosen at the start and in Settings. The one chosen walks on the map with the partner
   behind, throws the first Poké Ball in a battle, and decides the shape of the bag.
 - **Map**: the city's real streets, quiet and in the theme's colours (`mapStyle.ts`), full screen. The
@@ -29,7 +30,7 @@ Stepdex follows Soft Dex (the `soft-dex-style` skill). This file holds only what
 - **What can be done here** (an item, a Pokémon Centre, a shop) shows on Home and in the map's panel only while the
   user is on that hexagon. An item is a Poké Ball until it is picked up.
 - **Battle**: the games' layout, foe above seen from the front and yours below from behind, on the
-  field of the terrain. The rival shows first, then each Pokémon; four choices, and the attacks after Fight. One thing is told at a time, a tap goes on; each attack says its type, points and effect on that foe. With "reduce motion" nothing shakes.
+  field of the terrain. The rival shows first, then each Pokémon; fight, bag, Pokémon or run, and the attacks after Fight. One thing is told at a time, a tap goes on; each attack says its type, points and effect on that foe. With "reduce motion" nothing shakes.
 - **Shiny**: always the word as well as the colours.
 - **Not met yet**: the shape only, in `textFaint`, and "???" for a name. Seen but not caught: dimmed.
 - **New species**: a filled chip in the list, the only one of its kind there.

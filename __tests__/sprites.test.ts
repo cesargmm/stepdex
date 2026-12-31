@@ -1,7 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { PNG } from 'pngjs';
+
 import { BUNDLED_SPRITES, getSpriteSource, ITEMS, spriteName } from '@/services/sprites';
 import { AVATAR_SPRITES, FIELD_SPRITES, ICON_SPRITES, SHAPE_SPRITES } from '@/services/sprites/registry.generated';
 import { AVATARS, wayOf, WAYS } from '@/domain/avatars';
 import { FIELD_OF } from '@/domain/battle/fields';
+import { WALLPAPERS } from '@/domain/boxes';
 import { allSpecies } from '@/domain/pokedex';
 
 describe('item catalogue', () => {
@@ -53,4 +59,15 @@ it('bundles the characters, the small Pokémon and the battlefields', () => {
 
 it('turns a character the way it goes', () => {
   expect([0, 90, 180, 270, 359, -90, 400].map(wayOf)).toEqual(['up', 'right', 'down', 'left', 'up', 'left', 'up']);
+});
+
+it('draws the whole frame of every box, with nothing loose around it', () => {
+  for (const name of WALLPAPERS) {
+    const { data, width } = PNG.sync.read(readFileSync(join(__dirname, `../assets/sprites/wallpapers/${name}.png`)));
+    const scale = width / 160;
+    const drawn = (x: number, y: number) => data[(y * scale * width + x * scale) * 4 + 3] === 255;
+    const holes = [];
+    for (let y = 27; y < 141; y += 1) for (let x = 0; x < 160; x += 1) if (x > 1 && x < 158 ? !drawn(x, y) : drawn(x, y)) holes.push([x, y]);
+    expect([name, holes]).toEqual([name, []]);
+  }
 });
