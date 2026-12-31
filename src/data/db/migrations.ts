@@ -165,4 +165,8 @@ ALTER TABLE pokemon ADD COLUMN item TEXT;
 DROP INDEX idx_pokemon_slot;
 CREATE INDEX idx_pokemon_place ON pokemon (box, slot);
 `,
+  // 4: the user's character.
+  `
+ALTER TABLE app_settings ADD COLUMN avatar TEXT;
+`,
 ];

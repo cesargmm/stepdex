@@ -1,22 +1,26 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
+import { EmText } from '@/components/emerald/EmText';
+import { EmButton, EmHeader, GenderMark, Lines, TypeTag } from '@/components/emerald/kit';
 import { PokemonSheet } from '@/components/PokemonSheet';
-import { AppText } from '@/components/ui/AppText';
+import { Sprite } from '@/components/Sprite';
 import { Button } from '@/components/ui/Button';
-import { IconButton } from '@/components/ui/IconButton';
-import { Screen } from '@/components/ui/Screen';
+import { ScrollLockContext } from '@/components/ui/scrollLock';
 import { Sheet } from '@/components/ui/Sheet';
 import { TextField } from '@/components/ui/TextField';
+import { useItemTexts } from '@/components/useItemTexts';
 import { useData } from '@/data/changes';
 import { Box, gameRepository } from '@/data/repositories/GameRepository';
+import { characterOf } from '@/domain/battle/fighter';
 import { BOX_COUNT, Slot, WALLPAPERS } from '@/domain/boxes';
+import { levelOf } from '@/domain/game/levels';
 import type { OwnedPokemon } from '@/domain/models';
-import { speciesName } from '@/domain/pokedex';
-import { TabIcon } from '@/navigation/TabBar';
+import { species, speciesName } from '@/domain/pokedex';
 import { WALLPAPER_SPRITES } from '@/services/sprites/registry.generated';
+import { emerald } from '@/theme/emerald';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { BoxGrid } from './BoxGrid';
@@ -25,11 +29,12 @@ const MAX_NAME = 14;
 
 /** The storage of the third generation: twenty boxes of thirty, each with its background. */
 export function BoxesScreen() {
-  const { colors, spacing } = useTheme();
   const { t } = useTranslation();
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
   const [current, setCurrent] = useState(0);
+  const [pickedId, setPicked] = useState<string | null>(null);
+  const [locked, setLocked] = useState(false);
   const [editing, setEditing] = useState(false);
   /** The place of the equal ones the user has to choose from. */
   const [choosing, setChoosing] = useState<Slot | null>(null);
@@ -53,31 +58,42 @@ export function BoxesScreen() {
   const name = (one: Box) => one.name ?? t('boxes.box', { number: one.box + 1 });
   const turn = (by: number) => setCurrent((at) => (at + by + BOX_COUNT) % BOX_COUNT);
 
+  const inBox = heads.filter((one) => one.box === current);
+  const picked = inBox.find(({ id }) => id === pickedId) ?? null;
+  const show = (one: OwnedPokemon) => ((counts.get(one.id) ?? 1) > 1 ? setChoosing(one) : open(one.id));
+
   return (
-    <Screen
-      title={t('tabs.boxes')}
-      headerIcon={<TabIcon tab="Boxes" />}
-      headerRight={<IconButton icon="color-palette-outline" accessibilityLabel={t('boxes.edit')} onPress={() => setEditing(true)} />}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <IconButton icon="chevron-back" accessibilityLabel={t('boxes.previous')} onPress={() => turn(-1)} />
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <AppText variant="number" color={colors.textMuted}>{`${current + 1}/${BOX_COUNT}`}</AppText>
-        </View>
-        <IconButton icon="chevron-forward" accessibilityLabel={t('boxes.next')} onPress={() => turn(1)} />
-      </View>
-      <BoxGrid
-        box={box}
-        name={name(box)}
-        owned={heads.filter((one) => one.box === current)}
-        counts={counts}
-        partnerId={partnerId}
-        width={width - 2 * spacing.lg}
-        onOpen={(one) => ((counts.get(one.id) ?? 1) > 1 ? setChoosing(one) : open(one.id))}
-        onMove={(id, slot) => gameRepository.move(id, { box: current, slot })}
-        onTurn={turn}
-        all={heads}
+    <View style={{ flex: 1, backgroundColor: emerald.storage }}>
+      <EmHeader
+        title={t('tabs.boxes')}
+        right={<EmText size={24} color={emerald.light} style={{ marginRight: 12 }}>{`${current + 1}/${BOX_COUNT}`}</EmText>}
       />
+      <ScrollLockContext.Provider value={setLocked}>
+        <ScrollView scrollEnabled={!locked} contentContainerStyle={{ paddingBottom: 16, gap: 10 }}>
+          <Data mine={picked} count={picked ? (counts.get(picked.id) ?? 1) : 0} partner={picked?.id === partnerId} />
+          <BoxGrid
+            box={box}
+            name={name(box)}
+            owned={inBox}
+            counts={counts}
+            partnerId={partnerId}
+            selectedId={pickedId}
+            width={width}
+            // The first tap points at it and the second one opens it.
+            onPick={(one) => (one.id === pickedId ? show(one) : setPicked(one.id))}
+            onMove={(id, slot) => {
+              gameRepository.move(id, { box: current, slot });
+              setPicked(id);
+            }}
+            onTurn={turn}
+            all={heads}
+          />
+          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 10 }}>
+            <EmButton label={t('boxes.data')} disabled={!picked} onPress={() => picked && show(picked)} style={{ flex: 1 }} />
+            <EmButton label={t('boxes.wallpaper')} color={emerald.storageDark} onPress={() => setEditing(true)} style={{ flex: 1 }} />
+          </View>
+        </ScrollView>
+      </ScrollLockContext.Provider>
       <PokemonSheet
         visible={chosen.length > 0}
         title={t('boxes.which', { name: chosen.length > 0 ? speciesName(chosen[0].species) : '' })}
@@ -90,7 +106,49 @@ export function BoxesScreen() {
         onClose={() => setChoosing(null)}
       />
       <EditSheet key={`${current}:${editing}`} box={box} shownName={name(box)} visible={editing} onClose={() => setEditing(false)} />
-    </Screen>
+    </View>
+  );
+}
+
+/** What the storage says of the one under the hand. */
+function Data({ mine, count, partner }: { mine: OwnedPokemon | null; count: number; partner: boolean }) {
+  const { t, i18n } = useTranslation();
+  const items = useItemTexts();
+  const language = i18n.language === 'es' ? 'es' : 'en';
+  const character = mine && characterOf(mine.species, mine.personality);
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: emerald.storageDark, borderBottomWidth: 3, borderColor: emerald.windowDark, padding: 8, gap: 10, minHeight: 156 }}>
+      <View style={{ width: 132, height: 132, borderRadius: 6, borderWidth: 3, borderColor: emerald.storageLight, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+        <Lines name="lines-frame" />
+        {mine ? <Sprite kind="pokemon" name={mine.species} size={122} shiny={mine.shiny} /> : null}
+      </View>
+      {mine && character ? (
+        <View style={{ flex: 1, justifyContent: 'center', gap: 2 }}>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <EmText size={26} color={emerald.light} numberOfLines={1} style={{ flexShrink: 1 }}>
+              {speciesName(mine.species)}
+            </EmText>
+            <GenderMark gender={character.gender} />
+          </View>
+          <EmText size={22} color={emerald.light}>{`${t('pokemon.atLevel', { level: levelOf(mine.species, mine.exp) })} · ${character.nature[language]}`}</EmText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+            {species(mine.species).types.map((type) => (
+              <TypeTag key={type} type={type} />
+            ))}
+          </View>
+          <EmText size={20} color={emerald.light} numberOfLines={1}>
+            {`${t('pokemon.item')}: ${mine.item ? items.name(mine.item) : t('pokemon.noItem')}`}
+          </EmText>
+          <EmText size={18} color={emerald.gold} shadow={emerald.windowDark} numberOfLines={1}>
+            {[partner ? t('pokemon.partner') : '', mine.shiny ? t('pokemon.shiny') : '', count > 1 ? t('boxes.many', { count }) : ''].filter(Boolean).join(' · ')}
+          </EmText>
+        </View>
+      ) : (
+        <EmText size={22} color={emerald.light} style={{ flex: 1, alignSelf: 'center' }}>
+          {t('boxes.touch')}
+        </EmText>
+      )}
+    </View>
   );
 }
 

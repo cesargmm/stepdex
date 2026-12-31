@@ -14,9 +14,11 @@ import type { Here } from '@/components/useHere';
 import { City, cityRepository, Gym, Landmark, StoredCell, Zone } from '@/data/repositories/CityRepository';
 import type { DexEntry } from '@/data/repositories/GameRepository';
 import { leaderName, leaderOf } from '@/domain/battle/gyms';
+import { trainerOpponent } from '@/domain/battle/opponent';
 import { zoneBands } from '@/domain/battle/trainers';
 import { Cell, Point } from '@/domain/city/hexGrid';
 import { stateOf } from '@/domain/city/mapFeatures';
+import type { Waiting } from '@/domain/city/waiting';
 import { nearestToDo, wayTo } from '@/domain/city/wayfinding';
 import { speciesName } from '@/domain/pokedex';
 import { formatDistance, formatNumber, formatPercent } from '@/theme/kitConfig';
@@ -32,6 +34,8 @@ export interface Goal {
 interface Props {
   city: City;
   data: { zones: Zone[]; cells: StoredCell[]; centres: StoredCell[]; gyms: Gym[]; landmarks: Landmark[]; dex: Map<number, DexEntry> };
+  /** The trainers who want to fight, where they stand. */
+  waiting: readonly Waiting<StoredCell>[];
   /** Items come across and not picked up. */
   items: readonly Cell[];
   /** What can be done where the last steps were taken. */
@@ -54,7 +58,7 @@ interface Props {
 const ARROW_DP = 64;
 
 /** Under the map: the way to somewhere, what there is on a cell, or where the user is. */
-export function NavigationPanel({ city, data, items, hereNow, here, from, located, selected, goal, turned, steps, onGoal, onClose, onMoved }: Props) {
+export function NavigationPanel({ city, data, waiting: trainers, items, hereNow, here, from, located, selected, goal, turned, steps, onGoal, onClose, onMoved }: Props) {
   const { colors, radius, spacing } = useTheme();
   const { t, i18n } = useTranslation();
   const navigation = useNavigation();
@@ -66,7 +70,9 @@ export function NavigationPanel({ city, data, items, hereNow, here, from, locate
   const describe = (cell: StoredCell): string => {
     const leader = leaderOf(gyms.find(on(cell))?.leader ?? '');
     const landmark = landmarks.find(on(cell))?.name;
+    const trainer = trainers.find((one) => on(cell)(one.cell));
     if (leader) return t('gym.of', { name: leaderName(leader, language) });
+    if (trainer) return t(`trainer.class.${trainerOpponent(trainer.challenge).look}`);
     return landmark ?? (centres.some(on(cell)) ? t('centre.of') : t(`terrain.${cell.terrain}`));
   };
 
@@ -106,26 +112,30 @@ export function NavigationPanel({ city, data, items, hereNow, here, from, locate
     const state = stateOf(selected);
     const gym = gyms.find(on(selected));
     const landmark = landmarks.find(on(selected));
+    const trainer = trainers.find((one) => on(selected)(one.cell))?.challenge;
     const zone = zones[selected.zone];
     const caught = landmark !== undefined && dex.get(landmark.species)?.caught === true;
     const waiting = landmark && (caught ? speciesName(landmark.species) : zone.explored === 1 ? t('legendary.ready') : t('legendary.locked', { zone: zone.name }));
     return (
       <>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          {gym ? <Sprite kind="trainer" name={gym.leader} size={64} /> : landmark ? <Sprite kind="pokemon" name={landmark.species} size={64} silhouette={!caught} /> : null}
+          {gym ? <Sprite kind="trainer" name={gym.leader} size={64} /> : landmark ? <Sprite kind="pokemon" name={landmark.species} size={64} silhouette={!caught} /> : trainer ? <Sprite kind="trainer" name={trainerOpponent(trainer).look} size={64} /> : null}
           <View style={{ flex: 1 }}>
             <AppText variant="heading">{describe(selected)}</AppText>
             <AppText variant="caption" color={colors.textMuted}>
               {`${zone.name} · ${t(`go.${state}`)}`}
             </AppText>
             {gym ? <AppText variant="caption">{t(gym.beatenAt !== null ? 'gym.beaten' : state === 'done' ? 'gym.open' : 'gym.locked')}</AppText> : null}
+            {trainer ? <AppText variant="caption">{t('trainer.waits', { low: trainer.low, high: trainer.high })}</AppText> : null}
             {items.some(on(selected)) ? <AppText variant="caption">{t('map.itemBody')}</AppText> : null}
             {centres.some(on(selected)) ? <AppText variant="caption">{t('centre.body')}</AppText> : selected.terrain === 'commercial' ? <AppText variant="caption">{t('centre.shop')}</AppText> : null}
             {waiting ? <AppText variant="caption">{waiting}</AppText> : null}
           </View>
           <IconButton icon="close" accessibilityLabel={t('common.close')} onPress={onClose} />
         </View>
-        <Button label={t('go.here')} variant="primary" onPress={() => onGoal({ cell: selected, exploring: false })} />
+        {trainer ? <Button label={t('battle.ready')} variant="primary" onPress={() => navigation.navigate('Battle', { kind: 'trainer', id: trainer.id })} /> : null}
+        {gym && gym.beatenAt === null && state === 'done' ? <Button label={t('battle.ready')} variant="primary" onPress={() => navigation.navigate('Battle', { kind: 'gym', leader: gym.leader })} /> : null}
+        <Button label={t('go.here')} variant={trainer || (gym && gym.beatenAt === null && state === 'done') ? undefined : 'primary'} onPress={() => onGoal({ cell: selected, exploring: false })} />
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <Button label={t('go.zone')} onPress={() => navigation.navigate('Zone', { zone: selected.zone })} style={{ flex: 1 }} />
           {state === 'done' ? null : (

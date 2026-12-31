@@ -110,7 +110,6 @@
     "showPanel": "Mostrar el panel",
     "outdated": "Hay un mapa nuevo, con los barrios mejor repartidos, gimnasios y sin sitios por donde no se puede andar. Lo que has descubierto se conserva.",
     "update": "Actualizar el mapa",
-    "item": "Objeto",
     "itemBody": "Lo viste al pasar. Recógelo cuando estés aquí."
   },
   "zone": {
@@ -157,12 +156,13 @@
     "box": "Caja {{number}}",
     "previous": "Caja anterior",
     "next": "Caja siguiente",
-    "edit": "Cambiar nombre y fondo",
     "name": "Nombre",
     "wallpaper": "Fondo",
     "hint": "Mantén pulsado y arrastra para moverlo",
     "many": "{{count}} iguales",
-    "which": "¿Cuál de tus {{name}}?"
+    "which": "¿Cuál de tus {{name}}?",
+    "data": "Datos",
+    "touch": "Toca un Pokémon para ver sus datos."
   },
   "wallpaper": {
     "forest": "Bosque",
@@ -234,6 +234,19 @@
     "gender": {
       "male": "macho",
       "female": "hembra"
+    },
+    "expShort": "EXP",
+    "type": "Tipo",
+    "profile": "Perfil",
+    "page": {
+      "info": "Info. Pokémon",
+      "skills": "Habilidades Pokémon",
+      "moves": "Mov. de combate"
+    },
+    "tab": {
+      "info": "Info",
+      "skills": "Datos",
+      "moves": "Ataques"
     }
   },
   "measure": {
@@ -359,7 +372,8 @@
       "psychic-m": "Médium",
       "school-kid-f": "Colegiala",
       "hex-maniac": "Bruja"
-    }
+    },
+    "waits": "Quiere luchar contigo. Nv. {{low}}–{{high}}"
   },
   "gym": {
     "title": "Gimnasios",
@@ -393,7 +407,7 @@
     "again": "Volver a empezar",
     "caught": "¡Ya es tuyo!",
     "exp": "{{exp}} de EXP para cada uno del equipo.",
-    "switch": "Cambiar de Pokémon",
+    "switch": "Pokémon",
     "left": "Quedan {{count}} de {{total}}",
     "bag": "Bolsa",
     "struggle": "Forcejear",
@@ -593,7 +607,11 @@
         "bound": "¡{{name}} sigue atrapado y pierde salud!"
       }
     },
-    "sends": "¡{{rival}} saca a {{name}}!"
+    "sends": "¡{{rival}} saca a {{name}}!",
+    "fight": "Luchar",
+    "run": "Huir",
+    "challenge": "¡{{rival}} te desafía!",
+    "appears": "¡{{name}} apareció!"
   },
   "bag": {
     "empty": "Tu bolsa está vacía. Hay objetos escondidos por el mapa y tiendas en las zonas de comercios.",
@@ -645,7 +663,11 @@
       "choice-band": "Más Ataque, pero solo deja usar un movimiento",
       "lucky-egg": "Un 50 % más de experiencia en combate",
       "only": "Solo le sirve a {{name}}"
-    }
+    },
+    "nextPocket": "Bolsillo siguiente",
+    "previousPocket": "Bolsillo anterior",
+    "nothingHere": "No hay nada en este bolsillo.",
+    "choose": "Elige un objeto."
   },
   "shop": {
     "title": "Tienda",
@@ -688,5 +710,17 @@
     "of": "Centro Pokémon",
     "body": "Cura gratis a todos tus Pokémon cuando llegues.",
     "shop": "Aquí hay tiendas."
+  },
+  "avatar": {
+    "title": "Tu personaje",
+    "question": "¿Quién eres? Este será tu personaje en el mapa y en los combates.",
+    "brendan": "Bruno",
+    "may": "Aura",
+    "brendan-rs": "Bruno (Rubí)",
+    "may-rs": "Aura (Zafiro)",
+    "red": "Rojo",
+    "leaf": "Hoja",
+    "wally": "Blasco",
+    "steven": "Máximo"
   }
 }

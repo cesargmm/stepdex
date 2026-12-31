@@ -5,6 +5,7 @@ import { Alert, Linking, View } from 'react-native';
 
 import { GlyphZone, WalkTracker } from '../../../modules/walk-tracker';
 import { version } from '../../../package.json';
+import { AvatarPicker } from '@/components/AvatarPicker';
 import { HeaderIcon } from '@/components/HeaderIcon';
 import { Sprite } from '@/components/Sprite';
 import { ThemePicker } from '@/components/ThemePicker';
@@ -18,6 +19,7 @@ import { Screen } from '@/components/ui/Screen';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Sheet } from '@/components/ui/Sheet';
 import { TextField } from '@/components/ui/TextField';
+import { useAvatar } from '@/components/useAvatar';
 import { useData } from '@/data/changes';
 import { City, cityRepository } from '@/data/repositories/CityRepository';
 import { gameRepository } from '@/data/repositories/GameRepository';
@@ -45,10 +47,15 @@ export function SettingsScreen() {
   const navigation = useNavigation();
   const { spacing } = useTheme();
   const { settings, update } = useSettingsStore();
+  const avatar = useAvatar();
 
   return (
     <Screen title={t('settings.title')} onBack={navigation.goBack} headerIcon={<HeaderIcon item="storage-key" />}>
       <WalkCards />
+
+      <Card title={t('avatar.title')}>
+        <AvatarPicker value={avatar} onChange={(next) => update({ avatar: next })} />
+      </Card>
 
       <Card title={t('settings.sprites')}>
         <SegmentedControl

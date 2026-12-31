@@ -12,6 +12,7 @@ import { join } from 'node:path';
 
 import { AppText } from '@/components/ui/AppText';
 import { useItemTexts } from '@/components/useItemTexts';
+import { trainerOpponent } from '@/domain/battle/opponent';
 import { allItems } from '@/domain/game/items';
 import { itemName } from '@/services/items';
 import { LevelUpOverlay } from '@/components/LevelUpOverlay';
@@ -29,6 +30,7 @@ import { HomeScreen } from '@/screens/Home/HomeScreen';
 import { MapScreen } from '@/screens/Map/MapScreen';
 import { ZoneScreen } from '@/screens/Map/ZoneScreen';
 import { ZonesScreen } from '@/screens/Map/ZonesScreen';
+import { AvatarScreen } from '@/screens/Onboarding/AvatarScreen';
 import { CityScreen } from '@/screens/Onboarding/CityScreen';
 import { StarterScreen } from '@/screens/Onboarding/StarterScreen';
 import { PokedexScreen } from '@/screens/Pokedex/PokedexScreen';
@@ -44,7 +46,7 @@ const mockRoute = { params: {} as object };
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), addListener: () => () => {} }), useRoute: () => mockRoute, useIsFocused: () => true }));
 jest.mock('@maplibre/maplibre-react-native', () => {
   const Through = ({ children }: { children?: unknown }) => children ?? null;
-  return { Map: Through, Camera: () => null, GeoJSONSource: Through, Layer: () => null, Marker: Through, UserLocation: () => null, useCurrentPosition: () => undefined };
+  return { Map: Through, Camera: () => null, GeoJSONSource: Through, Images: () => null, Layer: () => null, UserLocation: Through, useCurrentPosition: () => undefined };
 });
 jest.mock('../modules/walk-tracker', () => {
   const state = {
@@ -65,7 +67,19 @@ function text(node: unknown): string {
   return node && typeof node === 'object' && 'children' in node ? text(node.children) : '';
 }
 
-async function draw(element: React.ReactElement, params: object = {}): Promise<string> {
+interface Drawn {
+  props: Record<string, unknown>;
+  children: unknown[];
+}
+function find(node: unknown, label: string): Drawn | null {
+  if (Array.isArray(node)) return node.reduce<Drawn | null>((found, one) => found ?? find(one, label), null);
+  if (!node || typeof node !== 'object' || !('props' in node)) return null;
+  const one = node as Drawn;
+  return one.props.accessibilityLabel === label && one.props.onClick ? one : find(one.children ?? [], label);
+}
+
+/** What is written on a screen, after pressing some of its buttons in turn. */
+async function draw(element: React.ReactElement, params: object = {}, press: string[] = []): Promise<string> {
   mockRoute.params = params;
   const root = createRoot();
   await act(async () => {
@@ -75,6 +89,11 @@ async function draw(element: React.ReactElement, params: object = {}): Promise<s
       </SafeAreaProvider>,
     );
   });
+  for (const label of press) {
+    const button = find(root.container.toJSON(), label);
+    if (!button) throw new Error(`no button: ${label}`);
+    await act(async () => (button.props.onClick as (event: object) => void)({ nativeEvent: {}, persist: () => {}, stopPropagation: () => {} }));
+  }
   const written = text(root.container.toJSON());
   await act(async () => root.unmount());
   return written;
@@ -109,6 +128,7 @@ describe.each(['es', 'en'])('in %s', (language) => {
   it('starts with the city and the first Pokémon', async () => {
     expect(await draw(<CityScreen />)).toContain(t('city.search'));
     expect(await draw(<StarterScreen />)).toContain('Treecko');
+    expect(await draw(<AvatarScreen />, {}, [t('avatar.leaf')])).toContain(i18n.t('starter.chooseName', { name: t('avatar.leaf') }));
   });
 
   it('shows the partner, ready to evolve, and what appeared', async () => {
@@ -128,8 +148,8 @@ describe.each(['es', 'en'])('in %s', (language) => {
     const battles = await draw(<BattlesScreen />);
     for (const expected of [t('trainer.title'), t('gym.title'), t('legendary.title'), '0/8', 'Centro, Prueba']) expect(battles).toContain(expected);
     const battle = await draw(<BattleScreen />, { kind: 'trainer', id: 't' });
-    expect(battle).toContain('Mudkip');
-    expect(battle).toContain(t('battle.switch'));
+    expect(battle).toContain(i18n.t('battle.challenge', { rival: t(`trainer.class.${trainerOpponent(gameRepository.challenges()[0]).look}`) }));
+    for (const expected of ['fight', 'bag', 'switch', 'run']) expect(battle).toContain(t(`battle.${expected}`).toUpperCase());
     // A legendary whose zone is not complete, and a trainer that does not exist.
     const { species } = cityRepository.landmarks(cityRepository.active()!.id)[0];
     expect(await draw(<BattleScreen />, { kind: 'legendary', species })).toContain(t('battle.gone'));
@@ -137,7 +157,8 @@ describe.each(['es', 'en'])('in %s', (language) => {
   });
 
   it('shows the boxes and the Pokédex', async () => {
-    expect(await draw(<BoxesScreen />)).toContain('1/20');
+    const boxes = await draw(<BoxesScreen />);
+    for (const expected of ['1/20', t('boxes.touch')]) expect(boxes).toContain(expected);
     expect(await draw(<PokedexScreen />)).toContain('2/386');
     expect(await draw(<SpeciesScreen />, { id: 133 })).toContain('Eevee');
     const unknown = await draw(<SpeciesScreen />, { id: 150 });
@@ -146,11 +167,17 @@ describe.each(['es', 'en'])('in %s', (language) => {
   });
 
   it('shows the bag, the shop and the attacks', async () => {
-    const bag = await draw(<BagScreen />);
-    for (const expected of ['x-attack', 'charcoal', 'machine-24', 'nugget'].map((key) => itemName(key, language as 'es'))) expect(bag).toContain(expected);
+    // Each pocket holds its own.
+    const pockets = ['potion', 'x-attack', 'charcoal', null, 'machine-24', 'nugget'];
+    for (const [i, key] of pockets.entries()) {
+      const bag = await draw(<BagScreen />, {}, Array<string>(i).fill(t('bag.nextPocket')));
+      expect(bag).toContain(key ? itemName(key, language as 'es') : t('bag.pocket.stone'));
+    }
+    const chosen = await draw(<BagScreen />, {}, [`${itemName('potion', language as 'es')}, ×1`]);
+    expect(chosen).toContain(t('bag.use'));
     expect(await draw(<ShopScreen />)).toContain(t('shop.title'));
     const moves = await draw(<MovesScreen />, { id: gameRepository.owned()[0].id });
-    expect(moves).toContain(t('pokemon.nowKnows'));
+    expect(moves).toContain(t('pokemon.nowKnows').toUpperCase());
   });
 
   it('says something of everything that happens in a battle, and of every item', async () => {
@@ -170,6 +197,8 @@ describe.each(['es', 'en'])('in %s', (language) => {
   it('shows one Pokémon and the moment it evolves', async () => {
     const id = gameRepository.owned()[1].id;
     expect(await draw(<PokemonScreen />, { id })).toContain(t('pokemon.makePartner'));
+    expect(await draw(<PokemonScreen />, { id }, [t('pokemon.page.skills')])).toContain(t('stat.speed'));
+    expect(await draw(<PokemonScreen />, { id }, [t('pokemon.page.moves')])).toContain(t('pokemon.changeMoves'));
     const state = (species: number, name: string) => ({ species, name, level: 16 });
     const change = { kind: 'level' as const, from: { ...state(258, 'Mudkip'), level: 15 }, to: state(258, 'Mudkip') };
     expect(await draw(<LevelUpOverlay change={change} onClose={() => {}} />)).toContain('Lv');

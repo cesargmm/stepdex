@@ -94,6 +94,8 @@ items, attacks and health on 2026-12-27.
 - **Steps**: the phone's sensor, app closed or not. Those of today from before counting began or
   while it was paused come from Health Connect, and give only EXP: nobody knows where they were.
 - **Boxes**: 20 of 30. Equal Pokémon (species and colours) share a place, with their number.
+- **You**: eight characters to choose from; the one chosen walks on the map and goes to the battles. Trainers who want to
+  fight stand in the zone where they were met, always on the same hexagon until the battle.
 - **Sprites**: Generation I, II or III mode; a species newer than the mode uses its own generation's.
 - **Glyph**: for a species that is new to the Pokédex. It stays lit until the app is opened or the
   notification dismissed. Settings chooses which of the three zones.
@@ -171,7 +173,7 @@ from PokéAPI; both are in git, so there is no need to.
 
 ## Not in git
 
-- **Sprites, box wallpapers and icons**: © Nintendo / Game Freak / The Pokémon Company, fetched for personal use.
+- **Sprites, box wallpapers, battlefields, interface, font and icons**: © Nintendo / Game Freak / The Pokémon Company, fetched for personal use.
 - **Glyph SDK**: © Nothing. Its licence allows non-commercial apps and forbids redistributing it.
 
 `.easignore` does include them, because the build needs them.

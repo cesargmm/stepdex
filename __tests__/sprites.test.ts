@@ -1,4 +1,7 @@
 import { BUNDLED_SPRITES, getSpriteSource, ITEMS, spriteName } from '@/services/sprites';
+import { AVATAR_SPRITES, FIELD_SPRITES, ICON_SPRITES, SHAPE_SPRITES } from '@/services/sprites/registry.generated';
+import { AVATARS, wayOf, WAYS } from '@/domain/avatars';
+import { FIELD_OF } from '@/domain/battle/fields';
 import { allSpecies } from '@/domain/pokedex';
 
 describe('item catalogue', () => {
@@ -36,4 +39,18 @@ it('bundles every sprite the picker offers', () => {
   expect(BUNDLED_SPRITES).toEqual({ pokemon: 386, items: ITEMS.length });
   expect(getSpriteSource('pokemon', 9999)).toBeNull();
   expect(getSpriteSource('item', 'nothing')).toBeNull();
+});
+
+it('bundles the characters, the small Pokémon and the battlefields', () => {
+  const views = ['front', 'back', ...WAYS.flatMap((way) => [0, 1, 2].map((step) => way + step))];
+  for (const avatar of AVATARS) for (const view of views) expect(AVATAR_SPRITES[`${avatar}-${view}`]).toBeTruthy();
+  for (const { id, legendary } of allSpecies()) {
+    expect(ICON_SPRITES[id]).toHaveLength(2);
+    expect(id in SHAPE_SPRITES).toBe(legendary === true);
+  }
+  for (const field of ['gym', ...Object.values(FIELD_OF)]) expect(FIELD_SPRITES[field]).toBeTruthy();
+});
+
+it('turns a character the way it goes', () => {
+  expect([0, 90, 180, 270, 359, -90, 400].map(wayOf)).toEqual(['up', 'right', 'down', 'left', 'up', 'left', 'up']);
 });

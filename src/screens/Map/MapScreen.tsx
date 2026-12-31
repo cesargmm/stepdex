@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GameMap, GameMapRef, MapMark, MapView, sameCell } from '@/components/GameMap';
 import { TerrainLegend } from '@/components/TerrainLegend';
+import { useAvatar } from '@/components/useAvatar';
 import { useHere } from '@/components/useHere';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -14,12 +15,12 @@ import { IconButton } from '@/components/ui/IconButton';
 import { useData } from '@/data/changes';
 import { cityRepository } from '@/data/repositories/CityRepository';
 import { gameRepository } from '@/data/repositories/GameRepository';
-import { leaderName, leaderOf } from '@/domain/battle/gyms';
+import { trainerOpponent } from '@/domain/battle/opponent';
 import { MAP_VERSION } from '@/domain/city/buildCity';
 import { Cell, cellAt, cellCentre, cellKey, toLocal } from '@/domain/city/hexGrid';
 import { centresOf } from '@/domain/city/services';
+import { trainersOnMap } from '@/domain/city/waiting';
 import { nearestToDo } from '@/domain/city/wayfinding';
-import { speciesName } from '@/domain/pokedex';
 import type { TabParamList } from '@/navigation/types';
 import { cityProblem, updateCity } from '@/services/city/prepare';
 import { useWalk } from '@/services/walk/useWalk';
@@ -27,6 +28,7 @@ import { formatPercent } from '@/theme/kitConfig';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { Goal, NavigationPanel } from './NavigationPanel';
+import { useCourse } from './useCourse';
 
 /** A position vaguer than this could be in the next cell. */
 const MAX_ERROR_M = 60;
@@ -35,7 +37,8 @@ const STEP_M = 4;
 
 export function MapScreen() {
   const { colors, radius, spacing } = useTheme();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const avatar = useAvatar();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const focused = useIsFocused();
@@ -51,7 +54,6 @@ export function MapScreen() {
   const [panel, setPanel] = useState(true);
   const [covered, setCovered] = useState({ top: 0, bottom: 0 });
   const [updating, setUpdating] = useState<string | null>(null);
-  const language = i18n.language === 'es' ? 'es' : 'en';
 
   const data = useData(() => {
     const city = cityRepository.active();
@@ -65,6 +67,8 @@ export function MapScreen() {
       landmarks: cityRepository.landmarks(city.id),
       explored: cityRepository.explored(city.id),
       dex: gameRepository.dex(),
+      challenges: gameRepository.challenges(),
+      partner: gameRepository.partner()?.species ?? null,
     };
   }, []);
 
@@ -78,6 +82,7 @@ export function MapScreen() {
   // Before the first position, where the last steps were taken.
   const found = at ? cellAt(at) : walked ? { q: walked[0], r: walked[1] } : null;
   const here = (found && byKey.get(cellKey(found.q, found.r))) ?? null;
+  const { course, walking } = useCourse(at);
   const from = at ?? (here && cellCentre(here));
 
   // Another screen asks for a place: a gym, a zone.
@@ -113,22 +118,25 @@ export function MapScreen() {
     (zone: number) => (zones?.[zone] ? `${zones[zone].name}\n${zones[zone].explored === 1 ? '✓' : formatPercent(zones[zone].explored)}` : ''),
     [zones],
   );
+  const waiting = useMemo(() => {
+    if (!data) return [];
+    const taken = [...data.gyms, ...data.landmarks, ...data.centres].map(({ q, r }) => cellKey(q, r));
+    return trainersOnMap(data.challenges, data.city.name, data.zones, data.cells, new Set(taken));
+  }, [data]);
   if (!data || !city) return null;
 
-  const { cells, centres, gyms, landmarks, explored, dex } = data;
+  const { cells, centres, gyms, landmarks, explored, dex, partner } = data;
   const items = walk?.state.items ?? [];
   const marks: MapMark[] = [
-    // Someone else on its cell is told apart in the panel.
-    ...centres.map(({ q, r }) => ({ q, r, kind: 'item' as const, name: 'full-heal', label: t('centre.of') })),
-    ...gyms.flatMap(({ leader: key, q, r, beatenAt }) => {
-      const leader = leaderOf(key);
-      return leader ? [{ q, r, kind: 'trainer' as const, name: key, done: beatenAt !== null, label: t('gym.of', { name: leaderName(leader, language) }) }] : [];
-    }),
-    ...landmarks.map(({ species, name, q, r }) => {
+    ...waiting.map(({ challenge, cell: { q, r } }) => ({ q, r, kind: 'trainer' as const, name: trainerOpponent(challenge).look })),
+    ...gyms.map(({ leader, q, r, beatenAt }) => ({ q, r, kind: 'trainer' as const, name: leader, done: beatenAt !== null })),
+    ...landmarks.map(({ species, q, r }) => {
       const caught = dex.get(species)?.caught === true;
-      return { q, r, kind: 'pokemon' as const, name: species, silhouette: !caught, done: caught, label: caught ? speciesName(species) : name };
+      return { q, r, kind: caught ? ('pokemon' as const) : ('shape' as const), name: species, done: caught };
     }),
-    ...items.map(({ q, r }) => ({ q, r, kind: 'item' as const, name: 'poke-ball', label: t('map.item') })),
+    ...items.map(({ q, r }) => ({ q, r, kind: 'item' as const, name: 'poke-ball' })),
+    // Someone else on its cell is told apart in the panel.
+    ...centres.map(({ q, r }) => ({ q, r, kind: 'item' as const, name: 'full-heal' })),
   ];
   const chosen = selected && (byKey.get(cellKey(selected.q, selected.r)) ?? null);
 
@@ -158,6 +166,10 @@ export function MapScreen() {
         marks={marks}
         view={view}
         here={here}
+        avatar={avatar}
+        partner={partner}
+        course={course}
+        walking={walking}
         locate={locate}
         selected={goal?.cell ?? chosen}
         follow={follow}
@@ -240,6 +252,7 @@ export function MapScreen() {
             <NavigationPanel
               city={city}
               data={data}
+              waiting={waiting}
               items={items}
               hereNow={hereNow}
               here={here}

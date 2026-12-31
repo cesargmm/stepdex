@@ -7,6 +7,8 @@ export const appSettings = sqliteTable('app_settings', {
   /** Null follows the phone. */
   language: text('language'),
   spriteMode: integer('sprite_mode').notNull().default(3),
+  /** The user's character (avatars.ts). Null until it is chosen. */
+  avatar: text('avatar'),
 });
 
 export const profile = sqliteTable('profile', {

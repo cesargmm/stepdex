@@ -110,7 +110,6 @@
     "showPanel": "Show the panel",
     "outdated": "There is a new map, with better neighbourhoods, gyms and no places where nobody can walk. What you have discovered is kept.",
     "update": "Update the map",
-    "item": "Item",
     "itemBody": "You spotted it on your way. Pick it up when you’re here."
   },
   "zone": {
@@ -157,12 +156,13 @@
     "box": "Box {{number}}",
     "previous": "Previous box",
     "next": "Next box",
-    "edit": "Change name and background",
     "name": "Name",
     "wallpaper": "Background",
     "hint": "Hold and drag to move it",
     "many": "{{count}} of them",
-    "which": "Which {{name}}?"
+    "which": "Which {{name}}?",
+    "data": "Summary",
+    "touch": "Tap a Pokémon to see its data."
   },
   "wallpaper": {
     "forest": "Forest",
@@ -234,6 +234,19 @@
     "gender": {
       "male": "male",
       "female": "female"
+    },
+    "expShort": "EXP",
+    "type": "Type",
+    "profile": "Profile",
+    "page": {
+      "info": "Pokémon info",
+      "skills": "Pokémon skills",
+      "moves": "Battle moves"
+    },
+    "tab": {
+      "info": "Info",
+      "skills": "Skills",
+      "moves": "Moves"
     }
   },
   "measure": {
@@ -359,7 +372,8 @@
       "psychic-m": "Psychic",
       "school-kid-f": "School Kid",
       "hex-maniac": "Hex Maniac"
-    }
+    },
+    "waits": "Wants to battle you. Lv. {{low}}–{{high}}"
   },
   "gym": {
     "title": "Gyms",
@@ -393,7 +407,7 @@
     "again": "Start again",
     "caught": "It’s yours!",
     "exp": "{{exp}} EXP for each one on the team.",
-    "switch": "Switch Pokémon",
+    "switch": "Pokémon",
     "left": "{{count}} of {{total}} left",
     "bag": "Bag",
     "struggle": "Struggle",
@@ -593,7 +607,11 @@
         "bound": "{{name}} is hurt by the trap!"
       }
     },
-    "sends": "{{rival}} sent out {{name}}!"
+    "sends": "{{rival}} sent out {{name}}!",
+    "fight": "Fight",
+    "run": "Run",
+    "challenge": "{{rival}} would like to battle!",
+    "appears": "{{name}} appeared!"
   },
   "bag": {
     "empty": "Your bag is empty. There are items hidden on the map and shops in shopping areas.",
@@ -645,7 +663,11 @@
       "choice-band": "Raises Attack, but allows only one move",
       "lucky-egg": "50% more EXP from battles",
       "only": "Only works for {{name}}"
-    }
+    },
+    "nextPocket": "Next pocket",
+    "previousPocket": "Previous pocket",
+    "nothingHere": "There is nothing in this pocket.",
+    "choose": "Choose an item."
   },
   "shop": {
     "title": "Shop",
@@ -688,5 +710,17 @@
     "of": "Pokémon Centre",
     "body": "Heals all your Pokémon for free when you get there.",
     "shop": "There are shops here."
+  },
+  "avatar": {
+    "title": "Your character",
+    "question": "Who are you? This will be your character on the map and in battles.",
+    "brendan": "Brendan",
+    "may": "May",
+    "brendan-rs": "Brendan (Ruby)",
+    "may-rs": "May (Sapphire)",
+    "red": "Red",
+    "leaf": "Leaf",
+    "wally": "Wally",
+    "steven": "Steven"
   }
 }

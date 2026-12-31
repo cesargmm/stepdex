@@ -2,32 +2,32 @@ import {
   Camera,
   CameraRef,
   GeoJSONSource,
+  Images,
   Layer,
   LngLatBounds,
   Map as StreetMap,
-  Marker,
   TrackUserLocation,
   UserLocation,
 } from '@maplibre/maplibre-react-native';
 import React, { Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 
-import { Sprite } from '@/components/Sprite';
+import { Avatar, wayOf, WAYS } from '@/domain/avatars';
 import { Cell, cellAt, cellKey, LatLon, toLocal } from '@/domain/city/hexGrid';
 import { boundsOf, cellLngLat, MapCell, mapFeatures, outlineOfCell } from '@/domain/city/mapFeatures';
 import { TERRAINS } from '@/domain/city/terrain';
-import type { SpriteKind } from '@/services/sprites';
+import { AVATAR_SPRITES, ICON_SPRITES, ITEM_SPRITES, SHAPE_SPRITES, TRAINER_SPRITES } from '@/services/sprites/registry.generated';
 import { FIRST_LABEL, MAP_FONTS, mapStyle } from '@/theme/mapStyle';
 import { terrainColor } from '@/theme/terrainColors';
 import { useTheme } from '@/theme/ThemeProvider';
 
+/** What a mark shows: a trainer, a small Pokémon, only its shape, or an item. */
+export type MarkKind = 'trainer' | 'pokemon' | 'shape' | 'item';
 export interface MapMark extends Cell {
-  kind: SpriteKind;
+  kind: MarkKind;
   name: string | number;
-  silhouette?: boolean;
   /** Nothing left to do there. */
   done?: boolean;
-  label: string;
 }
 export type MapView = 'progress' | 'terrain';
 export interface GameMapRef {
@@ -44,6 +44,12 @@ interface Props {
   view: MapView;
   /** Where the user is; its cell stands out. */
   here: Cell | null;
+  /** The user's character and the Pokémon that walks behind. */
+  avatar: Avatar;
+  partner: number | null;
+  /** Which way the user goes, in degrees from the north, and whether they are walking now. */
+  course: number;
+  walking: boolean;
   /** Whether the phone may be located, and only while the map is on screen. */
   locate: boolean;
   selected: Cell | null;
@@ -60,20 +66,29 @@ interface Props {
 }
 
 const EDGE = 40;
-const MARK = 40;
+/**
+ * How many of a file's pixels make a dp on the street. The map keeps every picture in memory at the size
+ * this gives, so a city full of trainers does not weigh much.
+ */
+const SCALES: Record<MarkKind, number> = { trainer: 4, pokemon: 2.4, shape: 2.4, item: 5 };
+const WALKER_SCALE = 2;
+const PARTNER_SCALE = 2.5;
+const scaled = (source: number, scale: number) => ({ source: { uri: Image.resolveAssetSource(source)?.uri, scale } });
+/** How large they are for each zoom: far away all of the city's have to fit. */
+const byZoom = (size: number) => ['interpolate', ['linear'], ['zoom'], 10, 0.45 * size, 13, 0.7 * size, 15.5, size] as never;
+/** How long each foot is in front. */
+const STEP_MS = 180;
 /** Close enough to read the street names. */
 const WALKING_ZOOM = 15;
-/** From further away the portraits would hide the city: they are only dots. */
-const MARKS_MIN_ZOOM = 13;
 /** Following starts from here at least. */
 const FOLLOW_MIN_ZOOM = 14;
 const APPROACH_MS = 600;
 
 /** The city's real streets with the game over them: a veil on what is left to explore. */
 export function GameMap({
-  origin, cells, zoneLabel, marks, view, here, locate, selected, follow, onFollowChange, onTurn, onPress, covered, accessibilityLabel, ref,
+  origin, cells, zoneLabel, marks, view, here, avatar, partner, course, walking, locate, selected, follow, onFollowChange, onTurn, onPress, covered, accessibilityLabel, ref,
 }: Props) {
-  const { colors, radius } = useTheme();
+  const { colors } = useTheme();
   const camera = useRef<CameraRef>(null);
   const style = useMemo(() => mapStyle(colors), [colors]);
   const features = useMemo(() => mapFeatures(origin, cells), [origin.lat, origin.lon, cells]);
@@ -90,10 +105,11 @@ export function GameMap({
   );
 
   const zoom = useRef(here ? WALKING_ZOOM : 0);
-  const [close, setClose] = useState(here !== null);
+  const [turned, setTurned] = useState(0);
   const seen = (state: { bearing: number; zoom: number }) => {
     zoom.current = state.zoom;
-    setClose(state.zoom >= MARKS_MIN_ZOOM);
+    // In steps, not to draw everything again at every degree.
+    setTurned(Math.round(state.bearing / 15) * 15);
     onTurn(state.bearing);
   };
 
@@ -121,12 +137,29 @@ export function GameMap({
   useImperativeHandle(ref, () => ({ showCity: () => show(cells), showCells: show }));
 
   const outline = (cell: Cell): GeoJSON.Feature => ({ type: 'Feature', properties: {}, geometry: outlineOfCell(origin, cell) });
-  const dots: GeoJSON.FeatureCollection = {
+  // Of what is on the same cell, the first is drawn over the rest.
+  const places: GeoJSON.FeatureCollection = {
     type: 'FeatureCollection',
-    features: marks.map((mark) => ({
-      type: 'Feature', properties: { kind: mark.done ? 'done' : mark.kind }, geometry: { type: 'Point', coordinates: cellLngLat(origin, mark) },
+    features: marks.map((mark, i) => ({
+      type: 'Feature',
+      properties: { image: imageOf(mark), done: mark.done === true, order: -i },
+      geometry: { type: 'Point', coordinates: cellLngLat(origin, mark) },
     })),
   };
+  // Part of the map's own drawing, so there is no limit to how many there can be nor how far away they are seen.
+  const pictures = marks.map(imageOf).sort().join();
+  const images = useMemo(() => {
+    const all: Record<string, ReturnType<typeof scaled>> = {};
+    for (const mark of marks) {
+      const source = sourceOf(mark);
+      if (source !== undefined) all[imageOf(mark)] = scaled(source, SCALES[mark.kind]);
+    }
+    for (const way of WAYS) for (const step of [0, 1, 2]) all[`${avatar}-${way}${step}`] = scaled(AVATAR_SPRITES[`${avatar}-${way}${step}`], WALKER_SCALE);
+    if (partner !== null) ICON_SPRITES[partner]?.forEach((source, frame) => (all[`partner-${partner}-${frame}`] = scaled(source, PARTNER_SCALE)));
+    return all;
+    // The marks are made again at every step; their pictures are not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pictures, avatar, partner]);
   const byTerrain = ['match', ['get', 'terrain'], ...TERRAINS.flatMap((terrain) => [terrain, terrainColor(colors, terrain)]), colors.textFaint];
 
   return (
@@ -201,34 +234,77 @@ export function GameMap({
             paint={{ 'text-color': colors.text, 'text-halo-color': colors.surface, 'text-halo-width': 2 }}
           />
         </GeoJSONSource>
-        <GeoJSONSource id="marks" data={dots}>
+        <Images images={images} />
+        <GeoJSONSource id="marks" data={places}>
           <Layer
-            id="marks-dots" type="circle" maxzoom={MARKS_MIN_ZOOM}
+            id="marks-ground" type="circle"
             paint={{
-              'circle-radius': 4, 'circle-stroke-width': 1.5, 'circle-stroke-color': colors.surface,
-              'circle-color': ['match', ['get', 'kind'], 'done', colors.hpGreen, 'trainer', colors.danger, colors.text] as never,
+              'circle-radius': byZoom(17), 'circle-pitch-alignment': 'map',
+              'circle-color': ['case', ['get', 'done'], colors.hpGreen, colors.text] as never, 'circle-opacity': ['case', ['get', 'done'], 0.55, 0.25] as never,
+            }}
+          />
+          <Layer
+            id="marks-sprites" type="symbol"
+            layout={{
+              'icon-image': ['get', 'image'], 'icon-size': byZoom(1), 'icon-anchor': 'bottom', 'icon-offset': [0, 6],
+              'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['get', 'order'],
             }}
           />
         </GeoJSONSource>
-        {(close ? marks : []).map((mark) => (
-          <Marker key={`${mark.kind}:${mark.name}:${mark.q},${mark.r}`} id={`${mark.kind}:${mark.name}:${mark.q},${mark.r}`} lngLat={cellLngLat(origin, mark)}>
-            <View
-              // The press goes on to the map, which knows the cell.
-              pointerEvents="none"
-              accessible
-              accessibilityLabel={mark.label}
-              style={{
-                width: MARK, height: MARK, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-                backgroundColor: colors.surface, borderWidth: 2, borderColor: mark.done ? colors.hpGreen : colors.text,
-              }}
-            >
-              <Sprite kind={mark.kind} name={mark.name} size={MARK - 6} silhouette={mark.silhouette} />
-            </View>
-          </Marker>
-        ))}
-        {locate ? <UserLocation accuracy heading /> : null}
+        {locate ? (
+          <UserLocation>
+            <Walker avatar={avatar} partner={partner} course={course - turned} walking={walking} />
+          </UserLocation>
+        ) : here ? (
+          <GeoJSONSource id="walker" data={{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: cellLngLat(origin, here) } }}>
+            <Walker avatar={avatar} partner={partner} course={180} walking={false} />
+          </GeoJSONSource>
+        ) : null}
       </StreetMap>
     </View>
+  );
+}
+
+const imageOf = ({ kind, name }: MapMark) => `${kind}-${name}`;
+function sourceOf({ kind, name }: MapMark): number | undefined {
+  if (kind === 'trainer') return TRAINER_SPRITES[String(name)];
+  if (kind === 'item') return ITEM_SPRITES[String(name)];
+  return kind === 'shape' ? SHAPE_SPRITES[Number(name)] : ICON_SPRITES[Number(name)]?.[0];
+}
+
+/** Walking goes from one foot to the other through standing still. */
+const FEET = [1, 0, 2, 0];
+/** Where the partner is from the user: behind, in dp. */
+const BEHIND = { up: [0, 18], down: [0, -16], left: [23, 2], right: [-23, 2] };
+
+/** The user on the map, as in the game, with the partner behind. `source` comes from the one it is in. */
+function Walker({ source, avatar, partner, course, walking }: { source?: string; avatar: Avatar; partner: number | null; course: number; walking: boolean }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (!walking) {
+      setStep(0);
+      return undefined;
+    }
+    const timer = setInterval(() => setStep((before) => before + 1), STEP_MS);
+    return () => clearInterval(timer);
+  }, [walking]);
+  const way = wayOf(course);
+  const always = { 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true } as const;
+  const follower = partner === null ? null : (
+    <Layer
+      key="partner" id="walker-partner" type="symbol" source={source}
+      layout={{ ...always, 'icon-image': `partner-${partner}-${Math.floor(step / 2) % 2}`, 'icon-size': byZoom(1), 'icon-offset': BEHIND[way] as [number, number] }}
+    />
+  );
+  return (
+    <>
+      <Layer id="walker-ground" type="circle" source={source} paint={{ 'circle-radius': byZoom(12), 'circle-color': '#000000', 'circle-opacity': 0.25 }} />
+      {follower}
+      <Layer
+        key="user" id="walker-user" type="symbol" source={source}
+        layout={{ ...always, 'icon-image': `${avatar}-${way}${walking ? FEET[step % FEET.length] : 0}`, 'icon-size': byZoom(1), 'icon-offset': [0, 6] }}
+      />
+    </>
   );
 }
 

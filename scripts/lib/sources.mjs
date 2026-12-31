@@ -46,3 +46,37 @@ export const WALLPAPER_FRAME_TILES = {
   beach: 46, seafloor: 54, river: 51, sky: 45, polkadot: 54, pokecenter: 35, machine: 33, plain: 18,
 };
 export const WALLPAPERS = Object.keys(WALLPAPER_FRAME_TILES);
+
+/** Who the user can be: the characters with both a drawing from behind and one walking. The order is src/domain/avatars.ts's. */
+const AVATAR_FILES = {
+  brendan: { front: 'brendan', walk: 'brendan/walking' },
+  may: { front: 'may', walk: 'may/walking' },
+  'brendan-rs': { front: 'brendan_rs', walk: 'ruby_sapphire_brendan/walking' },
+  'may-rs': { front: 'may_rs', walk: 'ruby_sapphire_may/walking' },
+  red: { front: 'red', walk: 'red' },
+  leaf: { front: 'leaf', walk: 'leaf' },
+  wally: { front: 'wally', walk: 'wally' },
+  steven: { front: 'steven', walk: 'steven' },
+};
+export const AVATARS = Object.entries(AVATAR_FILES).map(([key, { front, walk }]) => ({
+  key,
+  front: `${POKEEMERALD}/graphics/trainers/front_pics/${front}.png`,
+  back: `${POKEEMERALD}/graphics/trainers/back_pics/${front}.png`,
+  walk: `${POKEEMERALD}/graphics/object_events/pics/people/${walk}.png`,
+}));
+
+/** Emerald's battlefields: the drawing's folder and the palette it is painted with. */
+export const FIELDS = {
+  'tall-grass': ['tall_grass', 'palette'], 'long-grass': ['long_grass', 'palette'], sand: ['sand', 'palette'], rock: ['rock', 'palette'], cave: ['cave', 'palette'],
+  pond: ['pond_water', 'palette'], building: ['building', 'palette'], gym: ['building', 'gym'],
+};
+
+/** Everything else of Emerald's screens, by its path under graphics/. */
+export const INTERFACE = [
+  'battle_interface/healthbox_singles_opponent.png', 'battle_interface/healthbox_singles_player.png', 'battle_interface/ball_display.png',
+  'bag/bag_male.png', 'bag/bag_female.png', 'pokemon_storage/hand_cursor.png', 'fonts/latin_normal.png',
+];
+
+/** The folder of a species in Emerald's graphics, from its name in the Pokédex. */
+const ODD_FOLDERS = { 29: 'nidoran_f', 32: 'nidoran_m', 122: 'mr_mime', 201: 'unown/a', 250: 'ho_oh' };
+export const iconUrl = (id, name) => `${POKEEMERALD}/graphics/pokemon/${ODD_FOLDERS[id] ?? name.toLowerCase().replace(/[^a-z0-9]/g, '')}/icon.png`;

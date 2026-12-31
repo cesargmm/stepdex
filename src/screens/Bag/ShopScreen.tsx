@@ -2,32 +2,26 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HeaderIcon } from '@/components/HeaderIcon';
+import { EmText } from '@/components/emerald/EmText';
+import { EmButton, EmHeader, EmWindow } from '@/components/emerald/kit';
+import { Pockets } from '@/components/Pockets';
 import { Sprite } from '@/components/Sprite';
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { IconButton } from '@/components/ui/IconButton';
-import { ListRow } from '@/components/ui/ListRow';
-import { Screen } from '@/components/ui/Screen';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { Sheet } from '@/components/ui/Sheet';
 import { useHere } from '@/components/useHere';
 import { useItemTexts } from '@/components/useItemTexts';
 import { useData } from '@/data/changes';
 import { gameRepository } from '@/data/repositories/GameRepository';
 import { Item, itemOf, onSale, Pocket, sellPrice } from '@/domain/game/items';
 import { useWalk } from '@/services/walk/useWalk';
-import { useTheme } from '@/theme/ThemeProvider';
+import { emerald } from '@/theme/emerald';
 import { formatMoney } from '@/utils/format';
 
-const POCKETS: readonly Pocket[] = ['medicine', 'battle', 'held', 'stone', 'machine', 'treasure'];
 const MOST = 99;
 
 /** Buying and selling, only from a hexagon with shops. */
 export function ShopScreen() {
-  const { spacing } = useTheme();
+  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const navigation = useNavigation();
   const items = useItemTexts();
@@ -35,6 +29,7 @@ export function ShopScreen() {
   const { shop } = useHere(walk?.state);
   const { bag, money, badges } = useData(() => ({ bag: gameRepository.bag(), money: gameRepository.profile().money, badges: gameRepository.badges() }), []);
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
+  const [pocket, setPocket] = useState<Pocket>('medicine');
   const [chosen, setChosen] = useState<Item | null>(null);
   const [amount, setAmount] = useState(1);
 
@@ -49,73 +44,71 @@ export function ShopScreen() {
     setChosen(null);
   };
 
-  return (
-    <Screen title={t('shop.title')} onBack={navigation.goBack} headerIcon={<HeaderIcon item="coin-case" />}>
-      <Card>
-        <ListRow label={t('home.money')} value={formatMoney(money)} />
-        {shop ? (
-          <SegmentedControl
-            value={side}
-            onChange={setSide}
-            accessibilityLabel={t('shop.title')}
-            options={[
-              { value: 'buy', label: t('shop.buy') },
-              { value: 'sell', label: t('shop.sell') },
-            ]}
-          />
-        ) : (
-          <AppText>{t('shop.closed')}</AppText>
-        )}
-      </Card>
-      {shop && list.length === 0 ? (
-        <Card>
-          <AppText>{t('shop.nothing')}</AppText>
-        </Card>
-      ) : null}
-      {(shop ? POCKETS : []).map((pocket) => {
-        const some = list.filter((item) => item.pocket === pocket);
-        return some.length === 0 ? null : (
-          <Card key={pocket} title={t(`bag.pocket.${pocket}`)}>
-            {some.map((item) => (
-              <ListRow
-                key={item.key}
-                leading={<Sprite kind="item" name={items.picture(item.key)} size={36} />}
-                label={items.name(item.key)}
-                hint={items.about(item.key)}
-                value={formatMoney(priceOf(item))}
-                onPress={() => {
-                  setChosen(item);
-                  setAmount(1);
-                }}
-              />
-            ))}
-          </Card>
-        );
-      })}
-      {shop && buying ? <AppText variant="caption">{t('shop.badges')}</AppText> : null}
+  const swap = (next: 'buy' | 'sell') => {
+    setSide(next);
+    setChosen(null);
+  };
 
-      <Sheet visible={chosen !== null && shop} title={chosen ? items.name(chosen.key) : ''} onClose={() => setChosen(null)}>
-        {chosen ? (
-          <>
-            <AppText>{items.about(chosen.key)}</AppText>
-            <AppText variant="caption">{t('shop.have', { count: bag[chosen.key] ?? 0 })}</AppText>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg }}>
-              <IconButton icon="remove" accessibilityLabel={t('shop.less')} onPress={() => setAmount(Math.max(1, amount - 1))} />
-              <AppText variant="numberLarge" accessibilityLiveRegion="polite">
-                {amount}
-              </AppText>
-              <IconButton icon="add" accessibilityLabel={t('shop.more')} onPress={() => setAmount(Math.max(1, Math.min(most, amount + 1)))} />
-            </View>
-            <Button
-              label={t(buying ? 'shop.buyFor' : 'shop.sellFor', { price: formatMoney(priceOf(chosen) * amount) })}
-              variant="primary"
-              size="large"
-              disabled={amount > most}
-              onPress={deal}
-            />
-          </>
+  return (
+    <View style={{ flex: 1 }}>
+      <EmHeader title={t('shop.title')} onBack={navigation.goBack} />
+      <Pockets
+        pocket={pocket}
+        onPocket={(next) => {
+          setPocket(next);
+          setChosen(null);
+        }}
+        list={shop ? list : []}
+        valueOf={(item) => formatMoney(priceOf(item))}
+        chosen={chosen?.key ?? null}
+        onChoose={(item) => {
+          setChosen(item);
+          setAmount(1);
+        }}
+        empty={t(!shop ? 'shop.closed' : buying ? 'shop.badges' : 'shop.nothing')}
+        footer={shop ? (
+          <View style={{ padding: 8, paddingBottom: insets.bottom + 8 }}>
+            <EmWindow style={{ minHeight: 116, gap: 8 }}>
+              {chosen ? (
+                <>
+                  <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                    <Sprite kind="item" name={items.picture(chosen.key)} size={48} />
+                    <View style={{ flex: 1 }}>
+                      <EmText size={20}>{items.about(chosen.key)}</EmText>
+                      <EmText size={18}>{t('shop.have', { count: bag[chosen.key] ?? 0 })}</EmText>
+                    </View>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <EmButton label="-" accessibilityLabel={t('shop.less')} onPress={() => setAmount(Math.max(1, amount - 1))} style={{ width: 48 }} />
+                    <EmText size={26} accessibilityLiveRegion="polite" style={{ minWidth: 40, textAlign: 'center' }}>{`×${amount}`}</EmText>
+                    <EmButton label="+" accessibilityLabel={t('shop.more')} onPress={() => setAmount(Math.max(1, Math.min(most, amount + 1)))} style={{ width: 48 }} />
+                    <EmButton
+                      label={t(buying ? 'shop.buyFor' : 'shop.sellFor', { price: formatMoney(priceOf(chosen) * amount) })}
+                      disabled={amount > most}
+                      onPress={deal}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </>
+              ) : (
+                <EmText size={22}>{t('bag.choose')}</EmText>
+              )}
+            </EmWindow>
+          </View>
+        ) : <View style={{ height: insets.bottom + 8 }} />}
+      >
+        <EmWindow>
+          <EmText size={18}>{t('home.money')}</EmText>
+          <EmText size={24} style={{ textAlign: 'right' }}>{formatMoney(money)}</EmText>
+        </EmWindow>
+        {shop ? (
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {(['buy', 'sell'] as const).map((one) => (
+              <EmButton key={one} label={t(`shop.${one}`)} selected={side === one} color={side === one ? emerald.red : emerald.button} onPress={() => swap(one)} style={{ flex: 1, paddingHorizontal: 2 }} />
+            ))}
+          </View>
         ) : null}
-      </Sheet>
-    </Screen>
+      </Pockets>
+    </View>
   );
 }

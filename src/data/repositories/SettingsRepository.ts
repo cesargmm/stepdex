@@ -2,13 +2,14 @@ import { eq } from 'drizzle-orm';
 
 import { db } from '@/data/db/client';
 import { appSettings } from '@/data/db/schema';
+import { isAvatar } from '@/domain/avatars';
 import type { AppSettings } from '@/domain/models';
 import type { Generation } from '@/domain/pokedex';
 import { normalizeThemePreference } from '@/theme/tokens';
 
 const SINGLETON_ID = 'singleton';
 
-export const DEFAULT_SETTINGS: AppSettings = { theme: 'system', language: null, spriteMode: 3 };
+export const DEFAULT_SETTINGS: AppSettings = { theme: 'system', language: null, spriteMode: 3, avatar: null };
 
 const isGeneration = (value: number): value is Generation => value === 1 || value === 2 || value === 3;
 
@@ -21,6 +22,7 @@ export const settingsRepository = {
       theme: normalizeThemePreference(row.theme),
       language: row.language,
       spriteMode: isGeneration(row.spriteMode) ? row.spriteMode : DEFAULT_SETTINGS.spriteMode,
+      avatar: isAvatar(row.avatar) ? row.avatar : null,
     };
   },
 

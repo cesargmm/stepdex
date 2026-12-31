@@ -1,3 +1,4 @@
+import type { Avatar } from '@/domain/avatars';
 import type { Terrain } from '@/domain/city/terrain';
 import type { Generation } from '@/domain/pokedex';
 import type { ThemePreference } from '@/theme/tokens';
@@ -8,6 +9,8 @@ export interface AppSettings {
   language: string | null;
   /** Sprites of this generation, or of the species' own when it is newer. */
   spriteMode: Generation;
+  /** Who the user is. Null until it is chosen. */
+  avatar: Avatar | null;
 }
 
 export interface OwnedPokemon {

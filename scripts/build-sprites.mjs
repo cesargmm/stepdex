@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 
 import { paint, readIndices, readPalette } from './lib/indexed-png.mjs';
-import { EXTRA_DRAWINGS, GENERATIONS, TRAINERS, WALLPAPER_FRAME_TILES, WALLPAPERS } from './lib/sources.mjs';
+import { buildFont } from './lib/pixel-font.mjs';
+import { AVATARS, EXTRA_DRAWINGS, FIELDS, GENERATIONS, TRAINERS, WALLPAPER_FRAME_TILES, WALLPAPERS } from './lib/sources.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'assets', 'sprites-src');
@@ -22,6 +23,7 @@ const SERVICE = join(ROOT, 'src', 'services', 'sprites');
 const POKEMON_SCALE = 4;
 const ITEM_SCALE = 8;
 const WALLPAPER_SCALE = 6;
+const FIELD_SCALE = 5;
 
 function upscale(src, scale) {
   const out = new PNG({ width: src.width * scale, height: src.height * scale });
@@ -40,7 +42,7 @@ const write = (file, png) => writeFileSync(join(OUT, file), PNG.sync.write(png, 
 // Start clean, so a sprite dropped from the catalogue does not stay in the bundle.
 rmSync(OUT, { recursive: true, force: true });
 const DRAWINGS = [...GENERATIONS, ...EXTRA_DRAWINGS];
-for (const dir of [...DRAWINGS.map(({ dir }) => dir), 'trainers', 'items', 'wallpapers']) mkdirSync(join(OUT, dir), { recursive: true });
+for (const dir of [...DRAWINGS.map(({ dir }) => dir), 'trainers', 'avatars', 'icons', 'fields', 'interface', 'items', 'wallpapers']) mkdirSync(join(OUT, dir), { recursive: true });
 
 const range = (last) => Array.from({ length: last }, (_, i) => i + 1);
 for (const { dir, last } of DRAWINGS) {
@@ -110,6 +112,94 @@ function wallpaper(name) {
 }
 for (const name of WALLPAPERS) write(`wallpapers/${name}.png`, upscale(wallpaper(name), WALLPAPER_SCALE));
 
+/** The part of a drawing at (x, y), or its mirror image. */
+function crop(src, x, y, width, height, mirrored = false) {
+  const out = new PNG({ width, height });
+  for (let row = 0; row < height; row += 1) {
+    for (let column = 0; column < width; column += 1) {
+      const from = ((y + row) * src.width + x + (mirrored ? width - 1 - column : column)) * 4;
+      src.data.copy(out.data, (row * width + column) * 4, from, from + 4);
+    }
+  }
+  return out;
+}
+
+/** A drawing whose first palette colour is the transparent one, as the GBA treats it. */
+function cutColour(file) {
+  const buffer = readFileSync(join(SRC, file));
+  const png = PNG.sync.read(buffer);
+  readIndices(buffer).indices.forEach((index, i) => {
+    if (index === 0) png.data[i * 4 + 3] = 0;
+  });
+  return png;
+}
+
+/** A battlefield as the GBA draws it: the part above the text, 30×14 tiles of 8 px. Its three palettes are numbers 2 to 4. */
+function field(key) {
+  const tiles = readIndices(readFileSync(join(SRC, 'fields', `${key}-tiles.png`)));
+  const colours = readPalette(readFileSync(join(SRC, 'fields', `${key}-palette.pal`), 'utf8'));
+  const map = readFileSync(join(SRC, 'fields', `${key}-map.bin`));
+  const out = new PNG({ width: 240, height: 112 });
+  for (let y = 0; y < out.height; y += 1) {
+    for (let x = 0; x < out.width; x += 1) {
+      const entry = map.readUInt16LE(((y >> 3) * 32 + (x >> 3)) * 2);
+      const [tile, columns] = [entry & 0x3ff, tiles.width / 8];
+      const [tx, ty] = [entry & 0x400 ? 7 - (x % 8) : x % 8, entry & 0x800 ? 7 - (y % 8) : y % 8];
+      const index = tiles.indices[(Math.floor(tile / columns) * 8 + ty) * tiles.width + (tile % columns) * 8 + tx] ?? 0;
+      out.data.set([...(colours[((entry >> 12) - 2) * 16 + index] ?? colours[0]), 255], (y * out.width + x) * 4);
+    }
+  }
+  return out;
+}
+for (const key of Object.keys(FIELDS)) write(`fields/${key}.png`, upscale(field(key), FIELD_SCALE));
+
+/** Two drawings for each way: standing is `down0`, and walking goes `down1`, `down0`, `down2`. Right is left in a mirror. */
+const STEPS = { down: [0, 3, 4], up: [1, 5, 6], left: [2, 7, 8], right: [2, 7, 8] };
+for (const { key } of AVATARS) {
+  const [front, back, walk] = ['front', 'back', 'walk'].map((view) => cutColour(`avatars/${key}-${view}.png`));
+  write(`avatars/${key}-front.png`, upscale(crop(front, 0, 0, 64, 64), POKEMON_SCALE));
+  write(`avatars/${key}-back.png`, upscale(crop(back, 0, 0, 64, 64), POKEMON_SCALE));
+  for (const [way, frames] of Object.entries(STEPS)) {
+    frames.forEach((frame, i) => write(`avatars/${key}-${way}${i}.png`, upscale(crop(walk, frame * 16, 0, 16, 32, way === 'right'), POKEMON_SCALE)));
+  }
+}
+
+/** The small Pokémon of the boxes and the team, with the two drawings they hop between, and only the shape of the legendaries. */
+const pokedex = JSON.parse(readFileSync(join(ROOT, 'src', 'domain', 'pokedex', 'pokedex.json'), 'utf8'));
+const SHAPE_GREY = 88;
+const legendaries = pokedex.filter(({ legendary }) => legendary).map(({ id }) => id);
+for (const { id } of pokedex) {
+  const icon = cutColour(`icons/${id}.png`);
+  [0, 1].forEach((frame) => write(`icons/${id}-${frame}.png`, upscale(crop(icon, 0, frame * 32, 32, 32), POKEMON_SCALE)));
+  if (!legendaries.includes(id)) continue;
+  const shape = crop(icon, 0, 0, 32, 32);
+  for (let i = 0; i < shape.data.length; i += 4) shape.data.fill(SHAPE_GREY, i, i + 3);
+  write(`icons/${id}-shape.png`, upscale(shape, POKEMON_SCALE));
+}
+
+/** Pieces of Emerald's screens: name → drawing, and the part of it. */
+const POCKETS = 6;
+const PIECES = {
+  'health-foe': ['healthbox_singles_opponent', 0, 0, 101, 31],
+  'health-mine': ['healthbox_singles_player', 0, 0, 105, 39],
+  'ball-ready': ['ball_display', 0, 0, 8, 8],
+  'ball-none': ['ball_display', 8, 0, 8, 8],
+  'ball-status': ['ball_display', 16, 0, 8, 8],
+  'ball-fainted': ['ball_display', 24, 0, 8, 8],
+  hand: ['hand_cursor', 0, 0, 32, 32],
+  'hand-grab': ['hand_cursor', 0, 96, 32, 32],
+  ...Object.fromEntries(['male', 'female'].flatMap((who) => range(POCKETS).map((n) => [`bag-${who}-${n - 1}`, [`bag_${who}`, 0, (n - 1) * 64, 64, 64]]))),
+};
+for (const [name, [file, ...part]] of Object.entries(PIECES)) write(`interface/${name}.png`, upscale(crop(cutColour(`interface/${file}.png`), ...part), POKEMON_SCALE));
+/** Backgrounds of lines, repeated over the screen: the two colours of each. */
+const STRIPES = { 'lines-male': ['d56aff', '4a83ff'], 'lines-female': ['e67b8b', 'a43173'], 'lines-team': ['c5cd7b', 'b4b45a'], 'lines-frame': ['ded5de', 'eee6ee'] };
+for (const [name, pair] of Object.entries(STRIPES)) {
+  const out = new PNG({ width: 8, height: 8 });
+  for (let i = 0; i < 64; i += 1) out.data.set([...Buffer.from(pair[(i >> 4) % 2], 'hex'), 255], i * 4);
+  write(`interface/${name}.png`, out);
+}
+buildFont(readFileSync(join(SRC, 'interface', 'latin_normal.png')), join(OUT, 'interface', 'emerald.otf'));
+
 const items = JSON.parse(readFileSync(join(SERVICE, 'items.json'), 'utf8'));
 for (const { key, icon, palette } of items) {
   const drawing = readIndices(readFileSync(join(SRC, 'item-icons', `${icon}.png`)));
@@ -143,6 +233,31 @@ export const BACK_SPRITES: Record<'plain' | 'shiny', Record<number, number>> = {
 export const TRAINER_SPRITES: Record<string, number> = {
 ${TRAINERS.map(({ key }) => entry('trainers', key, `'${key}'`)).join('\n')}
 };
+
+/** The user's character (avatars.ts), by key and view: front, back, and down0 to right2 walking. */
+export const AVATAR_SPRITES: Record<string, number> = {
+${AVATARS.flatMap(({ key }) => ['front', 'back', ...Object.keys(STEPS).flatMap((way) => [0, 1, 2].map((i) => way + i))].map((view) => entry('avatars', `${key}-${view}`, `'${key}-${view}'`))).join('\n')}
+};
+
+/** The small ones of the boxes: their two drawings. */
+export const ICON_SPRITES: Record<number, readonly [number, number]> = {
+${pokedex.map(({ id }) => `  ${id}: [${[0, 1].map((frame) => `require('../../../assets/sprites/icons/${id}-${frame}.png')`).join(', ')}],`).join('\n')}
+};
+/** Only the shape of each legendary. */
+export const SHAPE_SPRITES: Record<number, number> = {
+${legendaries.map((id) => entry('icons', `${id}-shape`, id)).join('\n')}
+};
+
+/** Where battles are fought (fields.ts). */
+export const FIELD_SPRITES: Record<string, number> = {
+${Object.keys(FIELDS).map((key) => entry('fields', key, `'${key}'`)).join('\n')}
+};
+
+/** Pieces of Emerald's screens. */
+export const INTERFACE_SPRITES = {
+${[...Object.keys(PIECES), ...Object.keys(STRIPES)].map((name) => entry('interface', name, `'${name}'`)).join('\n')}
+};
+export const EMERALD_FONT: number = require('../../../assets/sprites/interface/emerald.otf');
 
 /** Emerald's box backgrounds. */
 export const WALLPAPER_SPRITES: Record<string, number> = {

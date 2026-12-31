@@ -22,3 +22,4 @@ src/services/sprites/registry.generated.ts
 modules/walk-tracker/android/libs/
 # Exported measurements.
 walk-log*.jsonl
+modules/*/android/build/

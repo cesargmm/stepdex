@@ -1,17 +1,14 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from 'react-native';
+import { Alert, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HeaderIcon } from '@/components/HeaderIcon';
+import { EmText } from '@/components/emerald/EmText';
+import { EmButton, EmHeader, EmWindow } from '@/components/emerald/kit';
+import { Pockets } from '@/components/Pockets';
 import { PokemonSheet } from '@/components/PokemonSheet';
 import { Sprite } from '@/components/Sprite';
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { ListRow } from '@/components/ui/ListRow';
-import { Screen } from '@/components/ui/Screen';
-import { Sheet } from '@/components/ui/Sheet';
 import { useItemTexts } from '@/components/useItemTexts';
 import { useData } from '@/data/changes';
 import { gameRepository } from '@/data/repositories/GameRepository';
@@ -22,26 +19,24 @@ import { canHold, Item, itemOf, Pocket, treat } from '@/domain/game/items';
 import { levelOf } from '@/domain/game/levels';
 import type { OwnedPokemon } from '@/domain/models';
 import { MAX_LEVEL, speciesName } from '@/domain/pokedex';
-import { useTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/utils/format';
 
-const POCKETS: readonly Pocket[] = ['medicine', 'battle', 'held', 'stone', 'machine', 'treasure'];
 type Way = 'use' | 'give' | 'teach';
 
 /** Everything picked up or bought, by pocket. */
 export function BagScreen() {
-  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const navigation = useNavigation();
   const items = useItemTexts();
   const { bag, money, owned } = useData(() => ({ bag: gameRepository.bag(), money: gameRepository.profile().money, owned: gameRepository.owned() }), []);
-  const [chosen, setChosen] = useState<Item | null>(null);
+  const [pocket, setPocket] = useState<Pocket>('medicine');
+  const [chosenKey, setChosen] = useState<string | null>(null);
   const [way, setWay] = useState<Way | null>(null);
   const mine = Object.keys(bag).flatMap((key) => itemOf(key) ?? []);
-  const close = () => {
-    setChosen(null);
-    setWay(null);
-  };
+  // Nothing is left of what was just used up.
+  const chosen = mine.find(({ key }) => key === chosenKey) ?? null;
+  const close = () => setWay(null);
 
   /** Who it would do something for, the way it is asked. */
   const takers = (item: Item): OwnedPokemon[] =>
@@ -65,46 +60,47 @@ export function BagScreen() {
   };
 
   return (
-    <Screen title={t('tabs.bag')} onBack={navigation.goBack} headerIcon={<HeaderIcon item="soot-sack" />}>
-      <Card>
-        <ListRow label={t('home.money')} value={formatMoney(money)} />
-        <ListRow leading={<Sprite kind="item" name="coin-case" size={36} />} label={t('shop.title')} onPress={() => navigation.navigate('Shop')} />
-      </Card>
-      {mine.length === 0 ? (
-        <Card>
-          <AppText>{t('bag.empty')}</AppText>
-        </Card>
-      ) : null}
-      {POCKETS.map((pocket) => {
-        const list = mine.filter((item) => item.pocket === pocket);
-        return list.length === 0 ? null : (
-          <Card key={pocket} title={t(`bag.pocket.${pocket}`)}>
-            {list.map((item) => (
-              <ListRow
-                key={item.key}
-                leading={<Sprite kind="item" name={items.picture(item.key)} size={36} />}
-                label={items.name(item.key)}
-                hint={items.about(item.key)}
-                value={String(bag[item.key])}
-                onPress={() => setChosen(item)}
-              />
-            ))}
-          </Card>
-        );
-      })}
-
-      <Sheet visible={chosen !== null && way === null} title={chosen ? items.name(chosen.key) : ''} onClose={close}>
-        {chosen ? (
-          <>
-            <Sprite kind="item" name={items.picture(chosen.key)} size={72} />
-            <AppText color={colors.textMuted}>{items.about(chosen.key)}</AppText>
-            {chosen.pocket === 'battle' ? <AppText>{t('bag.inBattle')}</AppText> : null}
-            {chosen.remedy || chosen.pocket === 'stone' ? <Button label={t('bag.use')} variant="primary" size="large" onPress={() => setWay('use')} /> : null}
-            {chosen.pocket === 'machine' ? <Button label={t('bag.teach')} variant="primary" size="large" onPress={() => setWay('teach')} /> : null}
-            {canHold(chosen) ? <Button label={t('bag.give')} onPress={() => setWay('give')} /> : null}
-          </>
-        ) : null}
-      </Sheet>
+    <View style={{ flex: 1 }}>
+      <EmHeader title={t('tabs.bag')} onBack={navigation.goBack} />
+      <Pockets
+        pocket={pocket}
+        onPocket={(next) => {
+          setPocket(next);
+          setChosen(null);
+        }}
+        list={mine}
+        valueOf={(item) => `×${bag[item.key]}`}
+        chosen={chosenKey}
+        onChoose={(item) => setChosen(item.key)}
+        empty={t(mine.length === 0 ? 'bag.empty' : 'bag.nothingHere')}
+        footer={
+          <View style={{ padding: 8, paddingBottom: insets.bottom + 8 }}>
+            <EmWindow style={{ minHeight: 116, gap: 8 }}>
+              {chosen ? (
+                <>
+                  <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                    <Sprite kind="item" name={items.picture(chosen.key)} size={48} />
+                    <EmText size={20} style={{ flex: 1 }}>{[items.about(chosen.key), chosen.pocket === 'battle' ? t('bag.inBattle') : ''].filter(Boolean).join('. ')}</EmText>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {chosen.remedy || chosen.pocket === 'stone' ? <EmButton label={t('bag.use')} onPress={() => setWay('use')} style={{ flex: 1 }} /> : null}
+                    {chosen.pocket === 'machine' ? <EmButton label={t('bag.teach')} onPress={() => setWay('teach')} style={{ flex: 1 }} /> : null}
+                    {canHold(chosen) ? <EmButton label={t('bag.give')} onPress={() => setWay('give')} style={{ flex: 1 }} /> : null}
+                  </View>
+                </>
+              ) : (
+                <EmText size={22}>{t('bag.choose')}</EmText>
+              )}
+            </EmWindow>
+          </View>
+        }
+      >
+        <EmWindow>
+          <EmText size={18}>{t('home.money')}</EmText>
+          <EmText size={24} style={{ textAlign: 'right' }}>{formatMoney(money)}</EmText>
+        </EmWindow>
+        <EmButton label={t('shop.title')} onPress={() => navigation.navigate('Shop')} />
+      </Pockets>
       <PokemonSheet
         visible={chosen !== null && way !== null}
         title={t('bag.onWhom')}
@@ -113,6 +109,6 @@ export function BagScreen() {
         onPick={(one) => chosen && pick(chosen, one)}
         onClose={close}
       />
-    </Screen>
+    </View>
   );
 }

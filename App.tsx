@@ -18,8 +18,10 @@ import { cityRepository } from '@/data/repositories/CityRepository';
 import { gameRepository } from '@/data/repositories/GameRepository';
 import { applyLanguage } from '@/i18n';
 import { RootNavigator } from '@/navigation/RootNavigator';
+import { AvatarScreen } from '@/screens/Onboarding/AvatarScreen';
 import { CityScreen } from '@/screens/Onboarding/CityScreen';
 import { StarterScreen } from '@/screens/Onboarding/StarterScreen';
+import { EMERALD_FONT } from '@/services/sprites/registry.generated';
 import { useWalkSync } from '@/services/walk/useWalkSync';
 import { useMomentStore } from '@/state/useMomentStore';
 import { useSettingsStore } from '@/state/useSettingsStore';
@@ -39,6 +41,7 @@ export default function App() {
     GeistMono_500Medium,
     GeistMono_600SemiBold,
     PressStart2P_400Regular,
+    Emerald: EMERALD_FONT,
   });
 
   useEffect(() => {
@@ -74,12 +77,14 @@ export default function App() {
   );
 }
 
-/** First the city, then the first Pokémon, then the game. */
+/** First the city, then who the user is, then the first Pokémon, then the game. */
 function Game() {
   useWalkSync();
   const { cityId, partnerId } = useData(() => gameRepository.profile(), []);
+  const avatar = useSettingsStore((state) => state.settings.avatar);
   const { moment, close } = useMomentStore();
   if (cityId === null) return <CityScreen />;
+  if (avatar === null) return <AvatarScreen />;
   if (partnerId === null) return <StarterScreen />;
   return (
     <>
