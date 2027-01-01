@@ -6,6 +6,7 @@ import { cells, cities, gyms, habitats, landmarks, zones } from '@/data/db/schem
 import { CityMap, MAP_VERSION } from '@/domain/city/buildCity';
 import type { Habitat } from '@/domain/city/habitats';
 import { Cell, cellKey, LatLon } from '@/domain/city/hexGrid';
+import { centresOf, towerOf } from '@/domain/city/services';
 import { relocate } from '@/domain/city/relocate';
 import type { Terrain } from '@/domain/city/terrain';
 import { uuid } from '@/utils/uuid';
@@ -162,6 +163,21 @@ export const cityRepository = {
   repair(): void {
     for (const { id } of this.list()) this.clearClosed(id);
   },
+
+  /** Where the Battle Tower is. Nothing else is on its cell. */
+  tower({ id, osmId }: City, known?: readonly StoredCell[]): StoredCell | null {
+    const all = known ?? this.cells(id);
+    return towerOf(all, [...centresOf(osmId, all), ...this.gyms(id), ...this.landmarks(id)]);
+  },
+
+  /** The zone a cell is in. Empty if a newer map has left it out. */
+  zoneName: (cityId: string, { q, r }: Cell): string =>
+    db
+      .select({ name: zones.name })
+      .from(cells)
+      .innerJoin(zones, and(eq(zones.cityId, cells.cityId), eq(zones.zone, cells.zone)))
+      .where(and(eq(cells.cityId, cityId), eq(cells.q, q), eq(cells.r, r)))
+      .get()?.name ?? '',
 
   habitats: (cityId: string): Habitat[] =>
     db.select({ zone: habitats.zone, terrain: habitats.terrain, species: habitats.species }).from(habitats).where(eq(habitats.cityId, cityId)).all() as Habitat[],

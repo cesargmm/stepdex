@@ -2,8 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 
+import { Decor } from '@/components/Decor';
 import { HereActions } from '@/components/HereActions';
 import { HpBar } from '@/components/HpBar';
 import { Sprite } from '@/components/Sprite';
@@ -11,6 +12,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import type { Here } from '@/components/useHere';
+import type { Base } from '@/data/repositories/BaseRepository';
 import { City, cityRepository, Gym, Landmark, StoredCell, Zone } from '@/data/repositories/CityRepository';
 import type { DexEntry } from '@/data/repositories/GameRepository';
 import { leaderName, leaderOf } from '@/domain/battle/gyms';
@@ -21,6 +23,7 @@ import { stateOf } from '@/domain/city/mapFeatures';
 import type { Waiting } from '@/domain/city/waiting';
 import { nearestToDo, wayTo } from '@/domain/city/wayfinding';
 import { speciesName } from '@/domain/pokedex';
+import { TOWER_SPRITE } from '@/services/sprites/registry.generated';
 import { formatDistance, formatNumber, formatPercent } from '@/theme/kitConfig';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -33,7 +36,7 @@ export interface Goal {
 
 interface Props {
   city: City;
-  data: { zones: Zone[]; cells: StoredCell[]; centres: StoredCell[]; gyms: Gym[]; landmarks: Landmark[]; dex: Map<number, DexEntry> };
+  data: { zones: Zone[]; cells: StoredCell[]; centres: StoredCell[]; tower: StoredCell | null; bases: Base[]; gyms: Gym[]; landmarks: Landmark[]; dex: Map<number, DexEntry> };
   /** The trainers who want to fight, where they stand. */
   waiting: readonly Waiting<StoredCell>[];
   /** Items come across and not picked up. */
@@ -62,7 +65,7 @@ export function NavigationPanel({ city, data, waiting: trainers, items, hereNow,
   const { colors, radius, spacing } = useTheme();
   const { t, i18n } = useTranslation();
   const navigation = useNavigation();
-  const { zones, cells, centres, gyms, landmarks, dex } = data;
+  const { zones, cells, centres, tower, bases, gyms, landmarks, dex } = data;
   const language = i18n.language === 'es' ? 'es' : 'en';
   const on = ({ q, r }: Cell) => (place: Cell) => place.q === q && place.r === r;
 
@@ -72,6 +75,8 @@ export function NavigationPanel({ city, data, waiting: trainers, items, hereNow,
     const landmark = landmarks.find(on(cell))?.name;
     const trainer = trainers.find((one) => on(cell)(one.cell));
     if (leader) return t('gym.of', { name: leaderName(leader, language) });
+    if (tower && on(cell)(tower)) return t('tower.title');
+    if (bases.some(on(cell))) return t('base.title');
     if (trainer) return t(`trainer.class.${trainerOpponent(trainer.challenge).look}`);
     return landmark ?? (centres.some(on(cell)) ? t('centre.of') : t(`terrain.${cell.terrain}`));
   };
@@ -114,12 +119,14 @@ export function NavigationPanel({ city, data, waiting: trainers, items, hereNow,
     const landmark = landmarks.find(on(selected));
     const trainer = trainers.find((one) => on(selected)(one.cell))?.challenge;
     const zone = zones[selected.zone];
+    const base = bases.find(on(selected));
+    const isTower = tower !== null && on(selected)(tower);
     const caught = landmark !== undefined && dex.get(landmark.species)?.caught === true;
     const waiting = landmark && (caught ? speciesName(landmark.species) : zone.explored === 1 ? t('legendary.ready') : t('legendary.locked', { zone: zone.name }));
     return (
       <>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          {gym ? <Sprite kind="trainer" name={gym.leader} size={64} /> : landmark ? <Sprite kind="pokemon" name={landmark.species} size={64} silhouette={!caught} /> : trainer ? <Sprite kind="trainer" name={trainerOpponent(trainer).look} size={64} /> : null}
+          {gym ? <Sprite kind="trainer" name={gym.leader} size={64} /> : landmark ? <Sprite kind="pokemon" name={landmark.species} size={64} silhouette={!caught} /> : isTower ? <Image source={TOWER_SPRITE} fadeDuration={0} accessible={false} resizeMode="contain" style={{ width: 56, height: 56 }} /> : base ? <Decor name="red-tent" size={56} /> : trainer ? <Sprite kind="trainer" name={trainerOpponent(trainer).look} size={64} /> : null}
           <View style={{ flex: 1 }}>
             <AppText variant="heading">{describe(selected)}</AppText>
             <AppText variant="caption" color={colors.textMuted}>
@@ -127,6 +134,7 @@ export function NavigationPanel({ city, data, waiting: trainers, items, hereNow,
             </AppText>
             {gym ? <AppText variant="caption">{t(gym.beatenAt !== null ? 'gym.beaten' : state === 'done' ? 'gym.open' : 'gym.locked')}</AppText> : null}
             {trainer ? <AppText variant="caption">{t('trainer.waits', { low: trainer.low, high: trainer.high })}</AppText> : null}
+            {isTower ? <AppText variant="caption">{t('tower.body')}</AppText> : base ? <AppText variant="caption">{t('base.body')}</AppText> : null}
             {items.some(on(selected)) ? <AppText variant="caption">{t('map.itemBody')}</AppText> : null}
             {centres.some(on(selected)) ? <AppText variant="caption">{t('centre.body')}</AppText> : selected.terrain === 'commercial' ? <AppText variant="caption">{t('centre.shop')}</AppText> : null}
             {waiting ? <AppText variant="caption">{waiting}</AppText> : null}
@@ -136,6 +144,7 @@ export function NavigationPanel({ city, data, waiting: trainers, items, hereNow,
         {trainer ? <Button label={t('battle.ready')} variant="primary" onPress={() => navigation.navigate('Battle', { kind: 'trainer', id: trainer.id })} /> : null}
         {gym && gym.beatenAt === null && state === 'done' ? <Button label={t('battle.ready')} variant="primary" onPress={() => navigation.navigate('Battle', { kind: 'gym', leader: gym.leader })} /> : null}
         <Button label={t('go.here')} variant={trainer || (gym && gym.beatenAt === null && state === 'done') ? undefined : 'primary'} onPress={() => onGoal({ cell: selected, exploring: false })} />
+        {base ? <Button label={t('base.enter')} onPress={() => navigation.navigate('Base', { id: base.id })} /> : isTower ? <Button label={t('tower.enter')} onPress={() => navigation.navigate('Tower')} /> : null}
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <Button label={t('go.zone')} onPress={() => navigation.navigate('Zone', { zone: selected.zone })} style={{ flex: 1 }} />
           {state === 'done' ? null : (
@@ -172,6 +181,7 @@ export function NavigationPanel({ city, data, waiting: trainers, items, hereNow,
       </View>
       {here ? <ZoneProgress zone={zones[here.zone]} /> : null}
       <HereActions here={hereNow} />
+      {hereNow.roomForBase ? <Button label={t('base.here')} leading={<Decor name="red-tent" size={30} />} onPress={() => navigation.navigate('Bases')} /> : null}
       {nearest ? <Button label={t('go.explore')} variant="primary" onPress={() => onGoal({ cell: nearest, exploring: true })} /> : null}
     </>
   );

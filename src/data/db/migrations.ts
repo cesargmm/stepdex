@@ -169,4 +169,34 @@ CREATE INDEX idx_pokemon_place ON pokemon (box, slot);
   `
 ALTER TABLE app_settings ADD COLUMN avatar TEXT;
 `,
+  // 5: secret bases, what goes in them, and the Battle Tower.
+  `
+ALTER TABLE profile ADD COLUMN tower_points INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE profile ADD COLUMN tower_streak INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE profile ADD COLUMN tower_best INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE bases (
+  id TEXT PRIMARY KEY NOT NULL,
+  city_id TEXT NOT NULL REFERENCES cities (id) ON DELETE CASCADE,
+  q INTEGER NOT NULL,
+  r INTEGER NOT NULL,
+  room TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX idx_bases_cell ON bases (city_id, q, r);
+
+CREATE TABLE placed (
+  id TEXT PRIMARY KEY NOT NULL,
+  base_id TEXT NOT NULL REFERENCES bases (id) ON DELETE CASCADE,
+  decoration TEXT NOT NULL,
+  x INTEGER NOT NULL,
+  y INTEGER NOT NULL
+);
+CREATE INDEX idx_placed_base ON placed (base_id);
+
+CREATE TABLE decorations (
+  decoration TEXT PRIMARY KEY NOT NULL,
+  count INTEGER NOT NULL
+);
+`,
 ];

@@ -13,7 +13,13 @@ Stepdex follows Soft Dex (the `soft-dex-style` skill). This file holds only what
   points, the second opens, hold and drag moves, holding at a side turns to the next box. A star marks a shiny,
   because the small ones have no colours of their own.
 - **A Pokémon**: three parts, as in the game's summary: info, data and attacks. Tapping two attacks swaps them.
-- **You**: eight characters, chosen at the start and in Settings. The one chosen walks on the map with the partner
+- **Trainer card**: the first thing in Home. The user's character and the partner stand side by side on grass, and under them the
+  user's level and the partner's. Touching either opens it.
+- **Secret base**: the room is Emerald's drawing, whole. A decoration is placed by touching the room and then confirming; its
+  frame is in the primary colour where it fits and in the danger one where it does not. Everything in it is also in a list, for who cannot touch that finely.
+- **Battles move** as in the game: trainers slide in and out, Pokémon come out of their ball, go for the other, shake under a
+  ring in the colour of the attack's type, and drop when they faint; health goes down little by little. With "remove animations" on, nothing moves.
+- **You**: any of Emerald's 93 trainers, in six groups, chosen at the start, in Home and in Settings. The one chosen walks on the map with the partner
   behind, throws the first Poké Ball in a battle, and decides the shape of the bag.
 - **Map**: the city's real streets, quiet and in the theme's colours (`mapStyle.ts`), full screen. The
   game goes over them and under the street names: a dark veil on what is left to explore, a light

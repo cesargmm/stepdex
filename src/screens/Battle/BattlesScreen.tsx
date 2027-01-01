@@ -1,7 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, Image, Pressable, View } from 'react-native';
 
 import { Health } from '@/components/Health';
 import { LevelBadge } from '@/components/LevelBadge';
@@ -14,6 +14,7 @@ import { ListRow } from '@/components/ui/ListRow';
 import { Screen } from '@/components/ui/Screen';
 import { Sheet } from '@/components/ui/Sheet';
 import { useData } from '@/data/changes';
+import { baseRepository } from '@/data/repositories/BaseRepository';
 import { cityRepository } from '@/data/repositories/CityRepository';
 import { gameRepository } from '@/data/repositories/GameRepository';
 import { TEAM_SIZE } from '@/domain/battle/battle';
@@ -24,6 +25,7 @@ import { levelOf } from '@/domain/game/levels';
 import type { OwnedPokemon } from '@/domain/models';
 import { speciesName } from '@/domain/pokedex';
 import { TabIcon } from '@/navigation/TabBar';
+import { TOWER_SPRITE } from '@/services/sprites/registry.generated';
 import { formatPercent } from '@/theme/kitConfig';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -38,8 +40,9 @@ export function BattlesScreen() {
   const navigation = useNavigation();
   const [choosing, setChoosing] = useState(false);
   const language = i18n.language === 'es' ? 'es' : 'en';
-  const { team, owned, challenges, gyms, legendaries } = useData(() => {
+  const { team, owned, challenges, gyms, legendaries, tower } = useData(() => {
     const city = cityRepository.active();
+    const towerCell = city && cityRepository.tower(city);
     const zones = city ? cityRepository.zones(city.id) : [];
     const caught = gameRepository.caught();
     const visited = new Set((city ? cityRepository.cells(city.id) : []).filter(({ visitedAt }) => visitedAt !== null).map(({ q, r }) => cellKey(q, r)));
@@ -47,6 +50,7 @@ export function BattlesScreen() {
       team: gameRepository.team(),
       owned: gameRepository.owned(),
       challenges: gameRepository.challenges(),
+      tower: towerCell && { ...baseRepository.tower(), zoneName: zones[towerCell.zone].name },
       gyms: (city ? cityRepository.gyms(city.id) : []).map((gym) => ({ ...gym, found: visited.has(cellKey(gym.q, gym.r)), zoneName: zones[gym.zone].name })),
       legendaries: (city ? cityRepository.landmarks(city.id) : [])
         .filter(({ species }) => !caught.has(species))
@@ -96,6 +100,18 @@ export function BattlesScreen() {
           );
         })}
       </Card>
+
+      {tower ? (
+        <Card title={t('tower.title')}>
+          <ListRow
+            leading={<Image source={TOWER_SPRITE} fadeDuration={0} accessible={false} resizeMode="contain" style={{ width: PORTRAIT, height: PORTRAIT }} />}
+            label={t('tower.streakOf', { count: tower.streak })}
+            hint={tower.zoneName}
+            value={t('tower.points', { count: tower.points })}
+            onPress={() => navigation.navigate('Tower')}
+          />
+        </Card>
+      ) : null}
 
       {gyms.length > 0 ? (
         <Card title={t('gym.title')} action={<AppText variant="number" color={colors.textMuted}>{`${badges}/${gyms.length}`}</AppText>}>

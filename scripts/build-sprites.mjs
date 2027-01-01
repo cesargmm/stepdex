@@ -12,7 +12,8 @@ import { PNG } from 'pngjs';
 
 import { paint, readIndices, readPalette } from './lib/indexed-png.mjs';
 import { buildFont } from './lib/pixel-font.mjs';
-import { AVATARS, EXTRA_DRAWINGS, FIELDS, GENERATIONS, TRAINERS, WALLPAPER_FRAME_TILES, WALLPAPERS } from './lib/sources.mjs';
+import { AVATARS, DECORATIONS, EXTRA_DRAWINGS, FIELDS, GENERATIONS, ROOMS, TOWER, TRAINERS, WALLPAPER_FRAME_TILES, WALLPAPERS } from './lib/sources.mjs';
+import { BLOCK, drawBlock, readTileset } from './lib/tileset.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'assets', 'sprites-src');
@@ -24,6 +25,7 @@ const POKEMON_SCALE = 4;
 const ITEM_SCALE = 8;
 const WALLPAPER_SCALE = 6;
 const FIELD_SCALE = 5;
+const BASE_SCALE = 6;
 
 function upscale(src, scale) {
   const out = new PNG({ width: src.width * scale, height: src.height * scale });
@@ -42,7 +44,7 @@ const write = (file, png) => writeFileSync(join(OUT, file), PNG.sync.write(png, 
 // Start clean, so a sprite dropped from the catalogue does not stay in the bundle.
 rmSync(OUT, { recursive: true, force: true });
 const DRAWINGS = [...GENERATIONS, ...EXTRA_DRAWINGS];
-for (const dir of [...DRAWINGS.map(({ dir }) => dir), 'trainers', 'avatars', 'icons', 'fields', 'interface', 'items', 'wallpapers']) mkdirSync(join(OUT, dir), { recursive: true });
+for (const dir of [...DRAWINGS.map(({ dir }) => dir), 'trainers', 'avatars', 'base', 'icons', 'fields', 'interface', 'items', 'wallpapers']) mkdirSync(join(OUT, dir), { recursive: true });
 
 const range = (last) => Array.from({ length: last }, (_, i) => i + 1);
 for (const { dir, last } of DRAWINGS) {
@@ -159,13 +161,66 @@ for (const key of Object.keys(FIELDS)) write(`fields/${key}.png`, upscale(field(
 
 /** Two drawings for each way: standing is `down0`, and walking goes `down1`, `down0`, `down2`. Right is left in a mirror. */
 const STEPS = { down: [0, 3, 4], up: [1, 5, 6], left: [2, 7, 8], right: [2, 7, 8] };
-for (const { key } of AVATARS) {
-  const [front, back, walk] = ['front', 'back', 'walk'].map((view) => cutColour(`avatars/${key}-${view}.png`));
-  write(`avatars/${key}-front.png`, upscale(crop(front, 0, 0, 64, 64), POKEMON_SCALE));
-  write(`avatars/${key}-back.png`, upscale(crop(back, 0, 0, 64, 64), POKEMON_SCALE));
-  for (const [way, frames] of Object.entries(STEPS)) {
-    frames.forEach((frame, i) => write(`avatars/${key}-${way}${i}.png`, upscale(crop(walk, frame * 16, 0, 16, 32, way === 'right'), POKEMON_SCALE)));
+const WALKER = { width: 16, height: 32 };
+/** One drawing of a person, with the feet where everyone has them: a child is half as tall. Bicycles are twice as wide. Some only ever stand. */
+function walking(sheet, way, step) {
+  const wide = sheet.width >= 9 * 2 * WALKER.width ? 2 * WALKER.width : WALKER.width;
+  const frame = (STEPS[way][step] + 1) * wide > sheet.width ? STEPS[way][0] : STEPS[way][step];
+  const out = new PNG({ width: wide, height: WALKER.height });
+  PNG.bitblt(crop(sheet, frame * wide, 0, wide, sheet.height, way === 'right'), out, 0, 0, wide, sheet.height, 0, WALKER.height - sheet.height);
+  return out;
+}
+/** Whoever has no drawing from behind for battles is seen as on the map, close up: from the head to the waist. */
+function closeUp(person) {
+  const SCALE = 3;
+  const rows = Array.from({ length: person.height }, (_, y) => y).filter((y) => person.data.subarray(y * person.width * 4, (y + 1) * person.width * 4).some((value, i) => i % 4 === 3 && value > 0));
+  const large = upscale(crop(person, 0, rows[0], person.width, person.height - rows[0]), SCALE);
+  const out = new PNG({ width: 64, height: 64 });
+  const [width, height] = [Math.min(64, large.width), Math.min(62, large.height)];
+  PNG.bitblt(large, out, Math.floor((large.width - width) / 2), 0, width, height, Math.floor((64 - width) / 2), 64 - height);
+  return out;
+}
+const walkers = [...new Set(AVATARS.map(({ walker }) => walker))];
+for (const walker of walkers) {
+  const sheet = cutColour(`avatars/walk-${walker}.png`);
+  for (const way of Object.keys(STEPS)) [0, 1, 2].forEach((step) => write(`avatars/walk-${walker}-${way}${step}.png`, upscale(walking(sheet, way, step), POKEMON_SCALE)));
+}
+for (const { key, back, walker } of AVATARS) {
+  write(`avatars/${key}-front.png`, upscale(crop(cutColour(`avatars/${key}-front.png`), 0, 0, 64, 64), POKEMON_SCALE));
+  const behind = back ? crop(cutColour(`avatars/${key}-back.png`), 0, 0, 64, 64) : closeUp(walking(cutColour(`avatars/walk-${walker}.png`), 'up', 0));
+  write(`avatars/${key}-back.png`, upscale(behind, POKEMON_SCALE));
+}
+
+/** The rooms of the secret bases, tidied up, and everything that goes in them without the floor under it. */
+const maps = (name) => join(SRC, 'maps', name);
+const PEBBLE = 0x20e;
+const FLOOR = 0x20a;
+const furniture = readTileset(maps('base'));
+const rooms = ROOMS.map(({ key, rows }) => {
+  const sets = [furniture, readTileset(maps(`room-${key}`), maps('room'))];
+  const map = readFileSync(maps(`room-${key}-map.bin`));
+  const out = new PNG({ width: rows[0].length * BLOCK, height: rows.length * BLOCK });
+  rows.forEach((row, y) => [...row].forEach((_, x) => {
+    const id = map.readUInt16LE((y * row.length + x) * 2) & 0x3ff;
+    drawBlock(out, sets, id === PEBBLE ? FLOOR : id, x * BLOCK, y * BLOCK);
+  }));
+  write(`base/room-${key}.png`, upscale(out, BASE_SCALE));
+  return sets;
+});
+for (const { key, width, height, tiles } of DECORATIONS) {
+  let out = tiles ? new PNG({ width: width * BLOCK, height: height * BLOCK }) : cutColour(`maps/${key}.png`);
+  tiles?.forEach((id, i) => drawBlock(out, rooms[0], id, (i % width) * BLOCK, Math.floor(i / width) * BLOCK, true));
+  if (!tiles) out = crop(out, 0, 0, height * BLOCK, height * BLOCK);
+  write(`base/${key}.png`, upscale(out, BASE_SCALE));
+}
+{
+  const sets = [readTileset(maps('general')), readTileset(maps('frontier'))];
+  const map = readFileSync(maps('frontier-map.bin'));
+  const out = new PNG({ width: TOWER.width * BLOCK, height: TOWER.height * BLOCK });
+  for (let y = 0; y < TOWER.height; y += 1) {
+    for (let x = 0; x < TOWER.width; x += 1) drawBlock(out, sets, map.readUInt16LE(((TOWER.top + y) * TOWER.columns + TOWER.left + x) * 2) & 0x3ff, x * BLOCK, y * BLOCK);
   }
+  write('base/tower.png', upscale(out, 2));
 }
 
 /** The small Pokémon of the boxes and the team, with the two drawings they hop between, and only the shape of the legendaries. */
@@ -233,7 +288,10 @@ ${TRAINERS.map(({ key }) => entry('trainers', key, `'${key}'`)).join('\n')}
 
 /** The user's character (avatars.ts), by key and view: front, back, and down0 to right2 walking. */
 export const AVATAR_SPRITES: Record<string, number> = {
-${AVATARS.flatMap(({ key }) => ['front', 'back', ...Object.keys(STEPS).flatMap((way) => [0, 1, 2].map((i) => way + i))].map((view) => entry('avatars', `${key}-${view}`, `'${key}-${view}'`))).join('\n')}
+${AVATARS.flatMap(({ key, walker }) => [
+  ...['front', 'back'].map((view) => entry('avatars', `${key}-${view}`, `'${key}-${view}'`)),
+  ...Object.keys(STEPS).flatMap((way) => [0, 1, 2].map((i) => entry('avatars', `walk-${walker}-${way}${i}`, `'${key}-${way}${i}'`))),
+]).join('\n')}
 };
 
 /** The small ones of the boxes: their two drawings. */
@@ -249,6 +307,16 @@ ${legendaries.map((id) => entry('icons', `${id}-shape`, id)).join('\n')}
 export const FIELD_SPRITES: Record<string, number> = {
 ${Object.keys(FIELDS).map((key) => entry('fields', key, `'${key}'`)).join('\n')}
 };
+
+/** The rooms of the secret bases (rooms.json), by key. */
+export const ROOM_SPRITES: Record<string, number> = {
+${ROOMS.map(({ key }) => entry('base', `room-${key}`, key)).join('\n')}
+};
+/** What goes in them (decorations.json), by key. */
+export const DECORATION_SPRITES: Record<string, number> = {
+${DECORATIONS.map(({ key }) => entry('base', key, `'${key}'`)).join('\n')}
+};
+export const TOWER_SPRITE: number = require('../../../assets/sprites/base/tower.png');
 
 /** Pieces of Emerald's screens. */
 export const INTERFACE_SPRITES = {

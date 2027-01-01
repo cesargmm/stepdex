@@ -5,7 +5,6 @@ import { Alert, Linking, View } from 'react-native';
 
 import { GlyphZone, WalkTracker } from '../../../modules/walk-tracker';
 import { version } from '../../../package.json';
-import { AvatarPicker } from '@/components/AvatarPicker';
 import { HeaderIcon } from '@/components/HeaderIcon';
 import { Sprite } from '@/components/Sprite';
 import { ThemePicker } from '@/components/ThemePicker';
@@ -23,6 +22,7 @@ import { useAvatar } from '@/components/useAvatar';
 import { useData } from '@/data/changes';
 import { City, cityRepository } from '@/data/repositories/CityRepository';
 import { gameRepository } from '@/data/repositories/GameRepository';
+import { avatarName } from '@/domain/avatars';
 import type { Generation } from '@/domain/pokedex';
 import { applyLanguage } from '@/i18n';
 import { deleteEverything, pickAndRestore, shareBackup } from '@/services/backup/backup';
@@ -43,7 +43,7 @@ const PERMISSIONS: WalkPermission[] = ['activity', 'location', 'notifications', 
 const LOCK_DELAY_MS = 10_000;
 
 export function SettingsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation();
   const { spacing } = useTheme();
   const { settings, update } = useSettingsStore();
@@ -54,7 +54,7 @@ export function SettingsScreen() {
       <WalkCards />
 
       <Card title={t('avatar.title')}>
-        <AvatarPicker value={avatar} onChange={(next) => update({ avatar: next })} />
+        <ListRow leading={<Sprite kind="trainer" name={avatar} size={64} />} label={avatarName(avatar, i18n.language === 'es' ? 'es' : 'en')} hint={t('avatar.change')} onPress={() => navigation.navigate('Avatar')} />
       </Card>
 
       <Card title={t('settings.sprites')}>

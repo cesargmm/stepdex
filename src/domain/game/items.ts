@@ -53,8 +53,8 @@ function machinePrice(id: number): number {
 
 const ALL: readonly Item[] = [
   medicine('potion', 300, { hp: 20 }),
-  medicine('super-potion', 700, { hp: 50 }, 1),
-  medicine('hyper-potion', 1_200, { hp: 200 }, 3),
+  medicine('super-potion', 700, { hp: 50 }),
+  medicine('hyper-potion', 1_200, { hp: 200 }),
   medicine('max-potion', 2_500, { hp: 1 }, 5),
   medicine('full-restore', 3_000, { hp: 1, cures: 'all' }, 7),
   medicine('antidote', 100, { cures: POISONS }),

@@ -1,5 +1,5 @@
 // Downloads the sprites the app bundles into assets/sprites-src: the front sprites of Yellow,
-// Crystal and Emerald, the shiny ones and the backs, the trainers, Emerald's icons, battlefields, font, box wallpapers and the rest of its
+// Crystal and Emerald, the shiny ones and the backs, the trainers, Emerald's icons, battlefields, secret bases, font, box wallpapers and the rest of its
 // screens, and the drawings and palettes of the items listed in src/services/sprites/items.json. Run it on the computer (`npm run sprites`); the phone never
 // downloads anything. Files already there are skipped.
 // Sprites are © Nintendo / Game Freak / The Pokémon Company, fetched for personal use and not
@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AVATARS, EXTRA_DRAWINGS, FIELDS, GENERATIONS, iconUrl, INTERFACE, POKEAPI_SPRITES, POKEEMERALD, TRAINERS, WALLPAPERS } from './lib/sources.mjs';
+import { AVATARS, EXTRA_DRAWINGS, FIELDS, GENERATIONS, iconUrl, INTERFACE, MAP_FILES, POKEAPI_SPRITES, POKEEMERALD, TRAINERS, WALLPAPERS } from './lib/sources.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DEST = join(ROOT, 'assets', 'sprites-src');
@@ -21,7 +21,9 @@ const unique = (key) => [...new Set(items.map((item) => item[key]))];
 const DRAWINGS = [...GENERATIONS, ...EXTRA_DRAWINGS];
 const downloads = [
   ...TRAINERS.map(({ key, url }) => [url, `trainers/${key}.png`]),
-  ...AVATARS.flatMap(({ key, ...urls }) => Object.entries(urls).map(([view, url]) => [url, `avatars/${key}-${view}.png`])),
+  ...AVATARS.flatMap(({ key, front, back }) => Object.entries({ front, back }).flatMap(([view, url]) => (url ? [[url, `avatars/${key}-${view}.png`]] : []))),
+  ...new Map(AVATARS.map(({ walker, walk }) => [walk, `avatars/walk-${walker}.png`])),
+  ...MAP_FILES,
   ...pokedex.map(({ id, name }) => [iconUrl(id, name), `icons/${id}.png`]),
   ...Object.entries(FIELDS).flatMap(([key, [folder, palette]]) =>
     [['tiles.png', 'tiles.png'], ['map.bin', 'map.bin'], [`${palette}.pal`, 'palette.pal']].map(([from, to]) => [
@@ -43,7 +45,7 @@ const downloads = [
   ...unique('palette').map((name) => [`${POKEEMERALD}/graphics/items/icon_palettes/${name}.pal`, `item-palettes/${name}.pal`]),
 ];
 
-for (const dir of [...DRAWINGS.map(({ dir }) => dir), 'trainers', 'avatars', 'icons', 'fields', 'interface', 'wallpapers', 'item-icons', 'item-palettes']) mkdirSync(join(DEST, dir), { recursive: true });
+for (const dir of [...DRAWINGS.map(({ dir }) => dir), 'trainers', 'avatars', 'maps', 'icons', 'fields', 'interface', 'wallpapers', 'item-icons', 'item-palettes']) mkdirSync(join(DEST, dir), { recursive: true });
 
 const pending = downloads.filter(([, file]) => !existsSync(join(DEST, file)));
 const failed = [];

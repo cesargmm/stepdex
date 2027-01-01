@@ -44,7 +44,7 @@ package `com.stepdex.app`: the phone would lose the data.
 | 5b | Street map, way finder, battles, gyms, shiny Pokémon | written, waiting for the phone |
 | 5c | Bag, shops, Pokémon Centres, attacks, abilities, items on the map, TrainDex | written, waiting for the phone |
 | 6 | Glyph Matrix of Phone (3) and Phone (4a) Pro | needs one of those phones |
-| 7 | Battle tower | an idea for later |
+| 7 | Trainer level, secret bases, Battle Tower | written, waiting for the phone |
 
 ## Rules of the game
 
@@ -63,7 +63,16 @@ items, attacks and health on 2026-12-27.
   battle starts.
 - **Levels**: the partner earns 1 EXP per step, and each species grows on its own curve of the games, from
   600,000 to 1,640,000 EXP for level 100. Well-explored zones bring
-  out rarer Pokémon and evolved forms. The trainer's level is the share of the city discovered.
+  out rarer Pokémon and evolved forms.
+- **Trainer level**: the user's own, from every step ever taken, in a city or not. It starts at 1 and has no end, and
+  each ten levels cost more than the ten before: 10,000 steps a day give level 45 after three months, and
+  12,000 give level 150 after two years.
+- **Secret bases**: one from the start, another at trainer level 20 and another at 50, in any hexagon, by
+  being there. Inside there is healing and a shop, as in a Pokémon Centre. Decorating works from
+  anywhere, with Emerald's 120 decorations and up to 16 in each. Removing a base gives everything back.
+- **Battle Tower**: one in each city, in the free hexagon nearest to its centre, better among shops or theatres. Rivals
+  of the team's level, one after another, for points that buy decorations. Everyone goes in healed and comes out as it was,
+  without bag, EXP or money. Every seventh rival is a strong one; streaks of 7, 21 and 49 give a trophy.
 - **Evolution**: by level; trades and friendship, 20 levels after the previous stage; stones are
   found on the map or bought.
 - **Starters**: one of the nine at the start; the other eight are very rare, in particular zones.
@@ -82,8 +91,9 @@ items, attacks and health on 2026-12-27.
 - **Attacks**: any that the species has learnt by its level can be put back at any time, for free.
   Machines teach others and are spent; hidden machines are not.
 - **Money**: half a coin per step in any place, and from battles. The shop opens in commercial hexagons and Pokémon
-  Centres, and sells more with each badge.
-- **Items on the map**: every eight hours each zone hides one for every 15 hexagons, in new places. Nothing
+  Centres, and sells more with each badge. All potions but the Max are there from the first day.
+- **Items on the map**: every eight hours each zone hides one for every 6 hexagons, in new places. There is a bit
+  of everything, rare candies too (about one in twenty-five). Nothing
   shows them: a notification says so on entering the hexagon, and they are picked up from there. What
   is not picked up is gone with the next eight hours. The stones the Pokédex still needs come more often.
 - **TrainDex** gives EXP to the Pokémon chosen there, for the weight moved in each workout. It only reads the
@@ -94,7 +104,7 @@ items, attacks and health on 2026-12-27.
 - **Steps**: the phone's sensor, app closed or not. Those of today from before counting began or
   while it was paused come from Health Connect, and give only EXP: nobody knows where they were.
 - **Boxes**: 20 of 30. Equal Pokémon (species and colours) share a place, with their number.
-- **You**: eight characters to choose from; the one chosen walks on the map and goes to the battles. Trainers who want to
+- **You**: any of Emerald's 93 trainers; the one chosen walks on the map and goes to the battles. Trainers who want to
   fight stand in the zone where they were met, always on the same hexagon until the battle.
 - **Sprites**: Generation I, II or III mode; a species newer than the mode uses its own generation's.
 - **Glyph**: for a species that is new to the Pokédex. It stays lit until the app is opened or the

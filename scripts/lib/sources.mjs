@@ -1,4 +1,6 @@
 // Where the sprites come from, pinned to a commit so every build bundles the same files.
+import { readFileSync } from 'node:fs';
+
 export const POKEEMERALD = 'https://raw.githubusercontent.com/pret/pokeemerald/6794a61d4d2d1efdc5a8002bd0fd05ac2a06f516';
 export const POKEAPI_SPRITES = 'https://raw.githubusercontent.com/PokeAPI/sprites/d7b009d97244ac1454f6ef44ed808ad5b9f8edab/sprites';
 export const POKEAPI_GRAPHQL = 'https://graphql.pokeapi.co/v1beta2';
@@ -47,23 +49,38 @@ export const WALLPAPER_FRAME_TILES = {
 };
 export const WALLPAPERS = Object.keys(WALLPAPER_FRAME_TILES);
 
-/** Who the user can be: the characters with both a drawing from behind and one walking. The order is src/domain/avatars.ts's. */
-const AVATAR_FILES = {
-  brendan: { front: 'brendan', walk: 'brendan/walking' },
-  may: { front: 'may', walk: 'may/walking' },
-  'brendan-rs': { front: 'brendan_rs', walk: 'ruby_sapphire_brendan/walking' },
-  'may-rs': { front: 'may_rs', walk: 'ruby_sapphire_may/walking' },
-  red: { front: 'red', walk: 'red' },
-  leaf: { front: 'leaf', walk: 'leaf' },
-  wally: { front: 'wally', walk: 'wally' },
-  steven: { front: 'steven', walk: 'steven' },
-};
-export const AVATARS = Object.entries(AVATAR_FILES).map(([key, { front, walk }]) => ({
+/** Who the user can be (src/domain/avatars.json): every trainer's drawing, and who of Emerald's people walks for each. Only these were drawn from behind too. */
+const AVATAR_LIST = JSON.parse(readFileSync(new URL('../../src/domain/avatars.json', import.meta.url), 'utf8'));
+const WITH_BACK = ['brendan', 'may', 'brendan_rs', 'may_rs', 'red', 'leaf', 'wally', 'steven'];
+export const AVATARS = AVATAR_LIST.map(({ key, front, walk }) => ({
   key,
+  walker: walk.replaceAll('/', '-').replaceAll('_', '-'),
   front: `${POKEEMERALD}/graphics/trainers/front_pics/${front}.png`,
-  back: `${POKEEMERALD}/graphics/trainers/back_pics/${front}.png`,
+  back: WITH_BACK.includes(front) ? `${POKEEMERALD}/graphics/trainers/back_pics/${front}.png` : null,
   walk: `${POKEEMERALD}/graphics/object_events/pics/people/${walk}.png`,
 }));
+
+/** The rooms of the secret bases and what goes in them (src/domain/base): which blocks of Emerald's maps make each one. */
+export const ROOMS = JSON.parse(readFileSync(new URL('../../src/domain/base/rooms.json', import.meta.url), 'utf8'));
+export const DECORATIONS = JSON.parse(readFileSync(new URL('../../src/domain/base/decorations.json', import.meta.url), 'utf8'));
+const PALETTE_FILES = Array.from({ length: 16 }, (_, i) => `${String(i).padStart(2, '0')}.pal`);
+const tileset = (path, name, blocks = true) => [
+  [`data/tilesets/${path}/tiles.png`, `${name}-tiles.png`],
+  ...(blocks ? [[`data/tilesets/${path}/metatiles.bin`, `${name}-metatiles.bin`]] : []),
+  ...PALETTE_FILES.map((file) => [`data/tilesets/${path}/palettes/${file}`, `${name}-${file}`]),
+];
+/** The Battle Tower stands on this map, in its blocks from the left and the top. */
+export const TOWER = { map: 'BattleFrontier_OutsideEast', columns: 72, left: 9, top: 3, width: 15, height: 12 };
+/** Files of Emerald's maps → what they are called under sprites-src/maps. */
+export const MAP_FILES = [
+  ...tileset('primary/secret_base', 'base'),
+  ['data/tilesets/secondary/secret_base/metatiles.bin', 'room-metatiles.bin'],
+  ...ROOMS.flatMap(({ key, tileset: folder, layout }) => [...tileset(`secondary/secret_base/${folder}`, `room-${key}`, false), [`data/layouts/${layout}/map.bin`, `room-${key}-map.bin`]]),
+  ...tileset('primary/general', 'general'),
+  ...tileset('secondary/battle_frontier_outside_east', 'frontier'),
+  [`data/layouts/${TOWER.map}/map.bin`, 'frontier-map.bin'],
+  ...DECORATIONS.flatMap(({ key, picture }) => (picture ? [[`graphics/object_events/pics/${picture}.png`, `${key}.png`]] : [])),
+].map(([from, to]) => [`${POKEEMERALD}/${from}`, `maps/${to}`]);
 
 /** Emerald's battlefields: the drawing's folder and the palette it is painted with. */
 export const FIELDS = {

@@ -5,6 +5,9 @@ import React, { useMemo } from 'react';
 
 import { BagScreen } from '@/screens/Bag/BagScreen';
 import { ShopScreen } from '@/screens/Bag/ShopScreen';
+import { BaseScreen } from '@/screens/Base/BaseScreen';
+import { BasesScreen } from '@/screens/Base/BasesScreen';
+import { TowerScreen } from '@/screens/Base/TowerScreen';
 import { BattleScreen } from '@/screens/Battle/BattleScreen';
 import { BattlesScreen } from '@/screens/Battle/BattlesScreen';
 import { BoxesScreen } from '@/screens/Boxes/BoxesScreen';
@@ -17,6 +20,7 @@ import { PokedexScreen } from '@/screens/Pokedex/PokedexScreen';
 import { SpeciesScreen } from '@/screens/Pokedex/SpeciesScreen';
 import { MovesScreen } from '@/screens/Pokemon/MovesScreen';
 import { PokemonScreen } from '@/screens/Pokemon/PokemonScreen';
+import { AvatarSettingScreen } from '@/screens/Settings/AvatarSettingScreen';
 import { MeasurementScreen } from '@/screens/Settings/MeasurementScreen';
 import { SettingsScreen } from '@/screens/Settings/SettingsScreen';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -63,6 +67,10 @@ export function RootNavigator() {
         <Stack.Screen name="Shop" component={ShopScreen} />
         <Stack.Screen name="Species" component={SpeciesScreen} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
+        <Stack.Screen name="Avatar" component={AvatarSettingScreen} />
+        <Stack.Screen name="Bases" component={BasesScreen} />
+        <Stack.Screen name="Base" component={BaseScreen} />
+        <Stack.Screen name="Tower" component={TowerScreen} />
         <Stack.Screen name="Measurement" component={MeasurementScreen} />
         <Stack.Screen name="AddCity" component={AddCityScreen} />
       </Stack.Navigator>

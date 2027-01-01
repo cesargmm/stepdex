@@ -12,17 +12,23 @@ import { join } from 'node:path';
 
 import { AppText } from '@/components/ui/AppText';
 import { useItemTexts } from '@/components/useItemTexts';
+import { avatarName, DEFAULT_AVATAR } from '@/domain/avatars';
+import { decorationOf } from '@/domain/base/decorations';
 import { trainerOpponent } from '@/domain/battle/opponent';
 import { allItems } from '@/domain/game/items';
 import { itemName } from '@/services/items';
 import { LevelUpOverlay } from '@/components/LevelUpOverlay';
 import { runMigrations } from '@/data/db/client';
+import { baseRepository } from '@/data/repositories/BaseRepository';
 import { cityRepository } from '@/data/repositories/CityRepository';
 import { gameRepository } from '@/data/repositories/GameRepository';
 import { applyLanguage } from '@/i18n';
 import { BagScreen } from '@/screens/Bag/BagScreen';
 import { ShopScreen } from '@/screens/Bag/ShopScreen';
 import { MovesScreen } from '@/screens/Pokemon/MovesScreen';
+import { BaseScreen } from '@/screens/Base/BaseScreen';
+import { BasesScreen } from '@/screens/Base/BasesScreen';
+import { TowerScreen } from '@/screens/Base/TowerScreen';
 import { BattleScreen } from '@/screens/Battle/BattleScreen';
 import { BattlesScreen } from '@/screens/Battle/BattlesScreen';
 import { BoxesScreen } from '@/screens/Boxes/BoxesScreen';
@@ -36,6 +42,7 @@ import { StarterScreen } from '@/screens/Onboarding/StarterScreen';
 import { PokedexScreen } from '@/screens/Pokedex/PokedexScreen';
 import { SpeciesScreen } from '@/screens/Pokedex/SpeciesScreen';
 import { PokemonScreen } from '@/screens/Pokemon/PokemonScreen';
+import { AvatarSettingScreen } from '@/screens/Settings/AvatarSettingScreen';
 import { MeasurementScreen } from '@/screens/Settings/MeasurementScreen';
 import { SettingsScreen } from '@/screens/Settings/SettingsScreen';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -128,12 +135,12 @@ describe.each(['es', 'en'])('in %s', (language) => {
   it('starts with the city and the first Pokémon', async () => {
     expect(await draw(<CityScreen />)).toContain(t('city.search'));
     expect(await draw(<StarterScreen />)).toContain('Treecko');
-    expect(await draw(<AvatarScreen />, {}, [t('avatar.leaf')])).toContain(i18n.t('starter.chooseName', { name: t('avatar.leaf') }));
+    expect(await draw(<AvatarScreen />, {}, [t('avatar.group.champion'), avatarName('wallace', language as 'es')])).toContain(i18n.t('starter.chooseName', { name: avatarName('wallace', language as 'es') }));
   });
 
   it('shows the partner, ready to evolve, and what appeared', async () => {
     const home = await draw(<HomeScreen />);
-    for (const expected of ['Mudkip', t('pokemon.evolve'), 'Eevee', t('home.new'), 'Pidgey', t('pokemon.shiny'), 'Centro']) expect(home).toContain(expected);
+    for (const expected of ['Mudkip', t('pokemon.evolve'), 'Eevee', t('home.new'), 'Pidgey', t('pokemon.shiny'), 'Centro', avatarName(DEFAULT_AVATAR, language as 'es'), t('trainerCard.steps'), t('base.many')]) expect(home).toContain(expected);
   });
 
   it('shows the map and each zone', async () => {
@@ -154,6 +161,26 @@ describe.each(['es', 'en'])('in %s', (language) => {
     const { species } = cityRepository.landmarks(cityRepository.active()!.id)[0];
     expect(await draw(<BattleScreen />, { kind: 'legendary', species })).toContain(t('battle.gone'));
     expect(await draw(<BattleScreen />, { kind: 'trainer', id: 'nobody' })).toContain(t('battle.gone'));
+  });
+
+  it('sets up a secret base, decorates it and shows it', async () => {
+    expect(await draw(<AvatarSettingScreen />)).toContain(t('avatar.group.team'));
+    for (const { id } of baseRepository.list()) baseRepository.remove(id);
+    expect(await draw(<BasesScreen />)).toContain(t('base.none'));
+    await draw(<BasesScreen />, {}, [t('base.here')]);
+    const [{ id }] = baseRepository.list();
+    expect(await draw(<BasesScreen />)).toContain(t('base.youAreHere'));
+    const desk = decorationOf('small-desk')![language as 'es'];
+    const room = await draw(<BaseScreen />, { id }, [t('base.decorate'), `${desk}, ×1`, t('base.put')]);
+    for (const expected of [desk, '1/16', t('home.heal')]) expect(room).toContain(expected);
+    expect(baseRepository.placed(id)).toHaveLength(1);
+    expect(await draw(<BaseScreen />, { id: 'none' })).toContain(t('base.gone'));
+  });
+
+  it('shows the Battle Tower, its shop and a battle in it', async () => {
+    const tower = await draw(<TowerScreen />);
+    for (const expected of [t('tower.trophies'), t('tower.shop'), t('tower.best')]) expect(tower).toContain(expected);
+    expect(await draw(<BattleScreen />, { kind: 'tower' })).toContain(t('battle.fight'));
   });
 
   it('shows the boxes and the Pokédex', async () => {

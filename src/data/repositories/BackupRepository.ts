@@ -24,6 +24,9 @@ const TABLES = [
   schema.dexEntries,
   schema.encounters,
   schema.items,
+  schema.bases,
+  schema.placed,
+  schema.decorations,
   schema.dailySteps,
   schema.walkBatches,
 ].map((table) => ({ name: getTableName(table), columns: Object.values(getTableColumns(table)).map((column) => column.name) }));

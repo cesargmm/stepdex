@@ -32,8 +32,8 @@ export function ZonesScreen() {
     <Screen title={city.name} onBack={navigation.goBack}>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <AppText variant="heading">{t('map.trainer')}</AppText>
-          <LevelBadge level={Math.max(1, Math.floor(explored * 100))} />
+          <AppText variant="heading">{t('map.city')}</AppText>
+          <AppText variant="number">{formatPercent(explored)}</AppText>
         </View>
         <HpBar kind="exp" share={explored} accessibilityLabel={discovered} />
         <AppText variant="caption" color={colors.textMuted}>

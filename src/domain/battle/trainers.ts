@@ -55,9 +55,9 @@ const WHERE: Record<Terrain, readonly TrainerClass[]> = {
 
 /** Trainers use a stone from this level. */
 const STONE_LEVEL = 30;
-const pick = <T>(items: readonly T[], random: Random): T => items[Math.floor(random() * items.length)];
+export const pick = <T>(items: readonly T[], random: Random): T => items[Math.floor(random() * items.length)];
 
-function grownUp(root: number, level: number, random: Random): number {
+export function grownUp(root: number, level: number, random: Random): number {
   const next = evolutionsOf(root).filter((id) => level >= (species(id).requirement?.by === 'stone' ? Math.max(STONE_LEVEL, minLevelOf(id)) : minLevelOf(id)));
   return next.length === 0 ? root : grownUp(pick(next, random), level, random);
 }

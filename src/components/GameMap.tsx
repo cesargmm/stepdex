@@ -16,13 +16,13 @@ import { Avatar, wayOf, WAYS } from '@/domain/avatars';
 import { Cell, cellAt, cellKey, LatLon, toLocal } from '@/domain/city/hexGrid';
 import { boundsOf, cellLngLat, MapCell, mapFeatures, outlineOfCell } from '@/domain/city/mapFeatures';
 import { TERRAINS } from '@/domain/city/terrain';
-import { AVATAR_SPRITES, ICON_SPRITES, ITEM_SPRITES, SHAPE_SPRITES, TRAINER_SPRITES } from '@/services/sprites/registry.generated';
+import { AVATAR_SPRITES, DECORATION_SPRITES, ICON_SPRITES, ITEM_SPRITES, SHAPE_SPRITES, TOWER_SPRITE, TRAINER_SPRITES } from '@/services/sprites/registry.generated';
 import { FIRST_LABEL, MAP_FONTS, mapStyle } from '@/theme/mapStyle';
 import { terrainColor } from '@/theme/terrainColors';
 import { useTheme } from '@/theme/ThemeProvider';
 
-/** What a mark shows: a trainer, a small Pokémon, only its shape, or an item. */
-export type MarkKind = 'trainer' | 'pokemon' | 'shape' | 'item';
+/** What a mark shows: a trainer, a small Pokémon, only its shape, an item, a secret base or the Battle Tower. */
+export type MarkKind = 'trainer' | 'pokemon' | 'shape' | 'item' | 'base' | 'tower';
 export interface MapMark extends Cell {
   kind: MarkKind;
   name: string | number;
@@ -70,7 +70,7 @@ const EDGE = 40;
  * How many of a file's pixels make a dp on the street. The map keeps every picture in memory at the size
  * this gives, so a city full of trainers does not weigh much.
  */
-const SCALES: Record<MarkKind, number> = { trainer: 4, pokemon: 2.4, shape: 2.4, item: 5 };
+const SCALES: Record<MarkKind, number> = { trainer: 4, pokemon: 2.4, shape: 2.4, item: 5, base: 6, tower: 7 };
 const WALKER_SCALE = 2;
 const PARTNER_SCALE = 2.5;
 const scaled = (source: number, scale: number) => ({ source: { uri: Image.resolveAssetSource(source)?.uri, scale } });
@@ -269,6 +269,8 @@ const imageOf = ({ kind, name }: MapMark) => `${kind}-${name}`;
 function sourceOf({ kind, name }: MapMark): number | undefined {
   if (kind === 'trainer') return TRAINER_SPRITES[String(name)];
   if (kind === 'item') return ITEM_SPRITES[String(name)];
+  if (kind === 'base') return DECORATION_SPRITES['red-tent'];
+  if (kind === 'tower') return TOWER_SPRITE;
   return kind === 'shape' ? SHAPE_SPRITES[Number(name)] : ICON_SPRITES[Number(name)]?.[0];
 }
 

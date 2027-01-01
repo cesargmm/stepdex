@@ -1,7 +1,7 @@
 import { Generation, generationOf, speciesName } from '@/domain/pokedex';
 
 import catalog from './items.json';
-import { BACK_SPRITES, ITEM_SPRITES, POKEMON_SPRITES, SHINY_SPRITES, TRAINER_SPRITES } from './registry.generated';
+import { AVATAR_SPRITES, BACK_SPRITES, ITEM_SPRITES, POKEMON_SPRITES, SHINY_SPRITES, TRAINER_SPRITES } from './registry.generated';
 
 /** What a sprite can show: a Generation I–III Pokémon, a bag item or a trainer. */
 export type SpriteKind = 'pokemon' | 'item' | 'trainer';
@@ -43,7 +43,7 @@ export interface Drawing {
  */
 export function getSpriteSource(kind: SpriteKind, key: string | number, mode: Generation = 3, { shiny = false, back = false }: Drawing = {}): number | null {
   if (kind === 'item') return ITEM_SPRITES[String(key)] ?? null;
-  if (kind === 'trainer') return TRAINER_SPRITES[String(key)] ?? null;
+  if (kind === 'trainer') return TRAINER_SPRITES[String(key)] ?? AVATAR_SPRITES[`${key}-front`] ?? null;
   if (back) return BACK_SPRITES[shiny ? 'shiny' : 'plain'][Number(key)] ?? null;
   const generation = Math.max(mode, generationOf(Number(key))) as Generation;
   // The first generation had no shiny ones: those are drawn as in the second.

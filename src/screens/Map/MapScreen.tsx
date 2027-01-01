@@ -13,6 +13,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { useData } from '@/data/changes';
+import { baseRepository } from '@/data/repositories/BaseRepository';
 import { cityRepository } from '@/data/repositories/CityRepository';
 import { gameRepository } from '@/data/repositories/GameRepository';
 import { trainerOpponent } from '@/domain/battle/opponent';
@@ -63,6 +64,8 @@ export function MapScreen() {
       zones: cityRepository.zones(city.id),
       cells,
       centres: centresOf(city.osmId, cells),
+      tower: cityRepository.tower(city, cells),
+      bases: baseRepository.list().filter(({ cityId }) => cityId === city.id),
       gyms: cityRepository.gyms(city.id),
       landmarks: cityRepository.landmarks(city.id),
       explored: cityRepository.explored(city.id),
@@ -120,14 +123,16 @@ export function MapScreen() {
   );
   const waiting = useMemo(() => {
     if (!data) return [];
-    const taken = [...data.gyms, ...data.landmarks, ...data.centres].map(({ q, r }) => cellKey(q, r));
+    const taken = [...data.gyms, ...data.landmarks, ...data.centres, ...data.bases, ...(data.tower ? [data.tower] : [])].map(({ q, r }) => cellKey(q, r));
     return trainersOnMap(data.challenges, data.city.name, data.zones, data.cells, new Set(taken));
   }, [data]);
   if (!data || !city) return null;
 
-  const { cells, centres, gyms, landmarks, explored, dex, partner } = data;
+  const { cells, centres, tower, bases, gyms, landmarks, explored, dex, partner } = data;
   const items = walk?.state.items ?? [];
   const marks: MapMark[] = [
+    ...bases.map(({ q, r }) => ({ q, r, kind: 'base' as const, name: 'base' })),
+    ...(tower ? [{ q: tower.q, r: tower.r, kind: 'tower' as const, name: 'tower' }] : []),
     ...waiting.map(({ challenge, cell: { q, r } }) => ({ q, r, kind: 'trainer' as const, name: trainerOpponent(challenge).look })),
     ...gyms.map(({ leader, q, r, beatenAt }) => ({ q, r, kind: 'trainer' as const, name: leader, done: beatenAt !== null })),
     ...landmarks.map(({ species, q, r }) => {

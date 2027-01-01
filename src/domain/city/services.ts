@@ -1,7 +1,7 @@
-import { Cell, cellKey } from './hexGrid';
+import { Cell, cellCentre, cellKey } from './hexGrid';
 import type { Terrain } from './terrain';
 
-/** Where to heal and to shop. Nothing is stored: the same city always gives the same places. */
+/** Where to heal, to shop and to climb. Nothing is stored: the same city always gives the same places. */
 
 interface Ground extends Cell {
   zone: number;
@@ -31,3 +31,15 @@ export function centresOf<T extends Ground>(osmId: number, cells: readonly T[]):
 /** There are shops in every commercial cell, and in every Pokémon Centre. */
 export const hasShop = (cell: Ground, centres: readonly Cell[]): boolean => cell.terrain === 'commercial' || isCentre(cell, centres);
 export const isCentre = (cell: Cell, centres: readonly Cell[]): boolean => centres.some(({ q, r }) => q === cell.q && r === cell.r);
+
+/** Streets with life pass for this much nearer to the centre, in metres. */
+const LIVELY = 400;
+/** The Battle Tower, one in each city: as near to its centre as there is a free cell, better among shops or theatres. */
+export function towerOf<T extends Ground>(cells: readonly T[], taken: readonly Cell[]): T | null {
+  const busy = new Set(taken.map(({ q, r }) => cellKey(q, r)));
+  const distance = (cell: T) => {
+    const { x, y } = cellCentre(cell);
+    return Math.hypot(x, y) - (cell.terrain === 'commercial' || cell.terrain === 'culture' ? LIVELY : 0);
+  };
+  return cells.filter((cell) => !cell.closed && !busy.has(cellKey(cell.q, cell.r))).reduce<T | null>((best, cell) => (best === null || distance(cell) < distance(best) ? cell : best), null);
+}

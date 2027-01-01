@@ -4,13 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
 import { WalkTracker } from '../../../modules/walk-tracker';
-import { Evolutions } from '@/components/Evolutions';
-import { ExpBar } from '@/components/ExpBar';
-import { Halo } from '@/components/Halo';
-import { Health } from '@/components/Health';
+import { Decor } from '@/components/Decor';
 import { HereActions } from '@/components/HereActions';
-import { LevelBadge } from '@/components/LevelBadge';
 import { Sprite } from '@/components/Sprite';
+import { TrainerCard } from '@/components/TrainerCard';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -20,6 +17,7 @@ import { ListRow } from '@/components/ui/ListRow';
 import { Screen } from '@/components/ui/Screen';
 import { useHere } from '@/components/useHere';
 import { useData } from '@/data/changes';
+import { baseRepository } from '@/data/repositories/BaseRepository';
 import { gameRepository } from '@/data/repositories/GameRepository';
 import { TERRAINS } from '@/domain/city/terrain';
 import { evolutionOptions } from '@/domain/game/evolution';
@@ -45,8 +43,11 @@ export function HomeScreen() {
   const today = dayOf(Date.now());
   const here = useHere(state);
   const spotted = state?.items.filter((one) => !one.here) ?? [];
-  const { partner, money, bag, recent, stored, waiting } = useData(
-    () => ({ partner: gameRepository.partner(), money: gameRepository.profile().money, bag: gameRepository.bag(), recent: gameRepository.encounters(RECENT), stored: gameRepository.stepsOn(today), waiting: gameRepository.challenges().length }),
+  const { partner, money, bag, recent, stored, waiting, badges, caught, bases } = useData(
+    () => ({
+      partner: gameRepository.partner(), money: gameRepository.profile().money, bag: gameRepository.bag(), recent: gameRepository.encounters(RECENT), stored: gameRepository.stepsOn(today),
+      waiting: gameRepository.challenges().length, badges: gameRepository.badges(), caught: gameRepository.caught().size, bases: baseRepository.list().length,
+    }),
     [today],
   );
   const canEvolve = partner !== null && evolutionOptions(partner.species, levelOf(partner.species, partner.exp), bag).some(({ ready }) => ready);
@@ -65,33 +66,13 @@ export function HomeScreen() {
         </Card>
       )}
 
-      {here.item || here.centre || here.shop ? (
-        <Card title={t(here.item ? 'home.item' : here.centre ? 'home.centre' : 'home.shop')} accent={here.item ? colors.primary : undefined}>
+      {here.item || here.centre || here.shop || here.tower ? (
+        <Card title={t(here.item ? 'home.item' : here.base ? 'base.title' : here.tower ? 'tower.title' : here.centre ? 'home.centre' : 'home.shop')} accent={here.item ? colors.primary : undefined}>
           <HereActions here={here} onDone={refresh} />
         </Card>
       ) : null}
 
-      {partner ? (
-        <Card>
-          <Pressable
-            onPress={() => navigation.navigate('Pokemon', { id: partner.id })}
-            accessibilityRole="button"
-            accessibilityLabel={speciesName(partner.species)}
-            style={{ gap: spacing.md }}
-          >
-            <Halo species={partner.species} size={176} shiny={partner.shiny} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-              <AppText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {speciesName(partner.species)}
-              </AppText>
-              <LevelBadge level={levelOf(partner.species, partner.exp)} />
-            </View>
-            <Health mine={partner} />
-            <ExpBar species={partner.species} exp={partner.exp} />
-          </Pressable>
-          {canEvolve ? <Evolutions mine={partner} onlyReady /> : null}
-        </Card>
-      ) : null}
+      <TrainerCard state={state} partner={partner} ready={canEvolve} badges={badges} caught={caught} />
 
       <Card title={t('home.today')}>
         <AppText variant="numberLarge">{formatNumber(state?.stepsToday ?? stored, 0)}</AppText>
@@ -114,6 +95,7 @@ export function HomeScreen() {
 
       <Card>
         <ListRow leading={<Sprite kind="item" name="soot-sack" size={36} />} label={t('tabs.bag')} value={formatMoney(money)} onPress={() => navigation.navigate('Bag')} />
+        <ListRow leading={<Decor name="red-tent" size={36} />} label={t('base.many')} value={String(bases)} onPress={() => navigation.navigate('Bases')} />
         {spotted.map(({ id, q, r, zone }) => (
           <ListRow
             key={id}

@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /** The tables as Drizzle reads them; migrations.ts creates them. Instants are epoch ms, days are YYYY-MM-DD. */
 export const appSettings = sqliteTable('app_settings', {
@@ -19,6 +19,10 @@ export const profile = sqliteTable('profile', {
   money: integer('money').notNull().default(3000),
   /** Steps since the last time walking made everyone better. */
   rest: integer('rest').notNull().default(0),
+  /** Of the Battle Tower: points to spend, wins in a row, and the most there have been. */
+  towerPoints: integer('tower_points').notNull().default(0),
+  towerStreak: integer('tower_streak').notNull().default(0),
+  towerBest: integer('tower_best').notNull().default(0),
 });
 
 export const cities = sqliteTable('cities', {
@@ -169,6 +173,38 @@ export const challenges = sqliteTable(
 );
 
 export const items = sqliteTable('items', { item: text('item').primaryKey(), count: integer('count').notNull() });
+
+/** The user's secret bases. */
+export const bases = sqliteTable(
+  'bases',
+  {
+    id: text('id').primaryKey(),
+    cityId: cityId(),
+    q: integer('q').notNull(),
+    r: integer('r').notNull(),
+    /** Key of rooms.json. */
+    room: text('room').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('idx_bases_cell').on(t.cityId, t.q, t.r)],
+);
+
+/** What each base has, and where. */
+export const placed = sqliteTable(
+  'placed',
+  {
+    id: text('id').primaryKey(),
+    baseId: text('base_id').notNull().references(() => bases.id, { onDelete: 'cascade' }),
+    /** Key of decorations.json. */
+    decoration: text('decoration').notNull(),
+    x: integer('x').notNull(),
+    y: integer('y').notNull(),
+  },
+  (t) => [index('idx_placed_base').on(t.baseId)],
+);
+
+/** All the decorations the user has, those placed too: a base that goes gives them back by itself. */
+export const decorations = sqliteTable('decorations', { decoration: text('decoration').primaryKey(), count: integer('count').notNull() });
 
 export const dailySteps = sqliteTable('daily_steps', { day: text('day').primaryKey(), steps: integer('steps').notNull() });
 

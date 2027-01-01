@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, View } from 'react-native';
+import { Animated, Image, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { fighterOf } from '@/domain/game/condition';
@@ -51,10 +51,15 @@ export function StatusTag({ status }: { status: string }) {
   return <Tag label={t(status === 'fainted' ? 'pokemon.fainted' : `status.${status}`)} color={STATUS_COLORS[status] ?? emerald.tag} />;
 }
 
-/** The game's health bar, or the blue one of the experience. */
-export function Bar({ share, kind = 'hp', label, height = 6 }: { share: number; kind?: 'hp' | 'exp'; label: string; height?: number }) {
+/** The game's health bar, or the blue one of the experience. In a battle it goes up and down little by little, in `slow` ms. */
+export function Bar({ share, kind = 'hp', label, height = 6, slow = 0 }: { share: number; kind?: 'hp' | 'exp'; label: string; height?: number; slow?: number }) {
   const { t } = useTranslation();
   const full = Math.max(0, Math.min(1, share));
+  const length = useRef(new Animated.Value(full)).current;
+  useEffect(() => {
+    if (slow === 0) length.setValue(full);
+    else Animated.timing(length, { toValue: full, duration: slow, useNativeDriver: false }).start();
+  }, [full, length, slow]);
   const fill = kind === 'exp' ? emerald.exp : full > 0.5 ? emerald.hpGreen : full > 0.2 ? emerald.hpYellow : emerald.hpRed;
   return (
     <View
@@ -65,7 +70,7 @@ export function Bar({ share, kind = 'hp', label, height = 6 }: { share: number; 
         {t(kind === 'exp' ? 'pokemon.expShort' : 'pokemon.health')}
       </EmText>
       <View style={{ flex: 1, height: height + 4, borderWidth: 2, borderColor: emerald.light, borderRadius: 4, backgroundColor: emerald.healthTrack }}>
-        <View style={{ width: `${full * 100}%`, height: '100%', backgroundColor: fill, borderBottomWidth: 2, borderBottomColor: 'rgba(0,0,0,0.18)' }} />
+        <Animated.View style={{ width: length.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }), height: '100%', backgroundColor: fill, borderBottomWidth: 2, borderBottomColor: 'rgba(0,0,0,0.18)' }} />
       </View>
     </View>
   );

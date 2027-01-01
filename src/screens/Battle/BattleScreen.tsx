@@ -16,19 +16,22 @@ import { Sheet } from '@/components/ui/Sheet';
 import { useAvatar } from '@/components/useAvatar';
 import { useBattleTexts } from '@/components/useBattleTexts';
 import { useItemTexts } from '@/components/useItemTexts';
+import { baseRepository, TowerPrize } from '@/data/repositories/BaseRepository';
 import { cityRepository } from '@/data/repositories/CityRepository';
 import { Bag, gameRepository, Prize, Reward } from '@/data/repositories/GameRepository';
 import {
   Action, active, Battle, blocked, bound, canSwitchTo, canUse, expFor, Frame, heldBy, hint, payFor, playTurn, startBattle, View as BattleView, viewOf,
 } from '@/domain/battle/battle';
 import { move } from '@/domain/battle/battledex';
-import { bagOf } from '@/domain/avatars';
+import { decorationOf } from '@/domain/base/decorations';
+import { avatarName, bagOf } from '@/domain/avatars';
 import { FIELD_OF, Field } from '@/domain/battle/fields';
 import { Fighter, learntBy, MoveSlot } from '@/domain/battle/fighter';
 import { leaderName, leaderOf } from '@/domain/battle/gyms';
 import { gymOpponent, legendaryOpponent, Opponent, trainerOpponent } from '@/domain/battle/opponent';
+import { towerOpponent } from '@/domain/battle/tower';
 import { cellKey } from '@/domain/city/hexGrid';
-import { fighterOf, lessonsFor } from '@/domain/game/condition';
+import { fighterOf, healed, lessonsFor } from '@/domain/game/condition';
 import { itemOf } from '@/domain/game/items';
 import { levelOf, levelProgress } from '@/domain/game/levels';
 import type { OwnedPokemon } from '@/domain/models';
@@ -42,7 +45,7 @@ import { Scene } from './Scene';
 
 /** How long each thing that happens stays on screen; a tap goes on at once. */
 const TELL_MS = 1_100;
-const HIT_MS = 450;
+const HIT_MS = 650;
 
 interface Setup {
   opponent: Opponent;
@@ -51,8 +54,8 @@ interface Setup {
   field: Field;
   mine: OwnedPokemon[];
   bag: Bag;
-  /** What winning gives, with the rival as it was that time. */
-  prize: (opponent: Opponent) => Prize;
+  /** What winning gives, with the rival as it was that time. Null in the Battle Tower: everyone fights as new, without the bag, and is left as it was. */
+  prize: ((opponent: Opponent) => Prize) | null;
 }
 
 /** Everything about a battle, or null if it is not possible (any more). */
@@ -66,6 +69,10 @@ function prepare(target: BattleTarget, language: 'es' | 'en', className: (look: 
     return { opponent, field: FIELD_OF[challenge.terrain], mine, bag, rival: { sprite: opponent.look, name: className(opponent.look) }, prize: () => ({ kind: 'trainer', id: target.id }) };
   }
   if (!city) return null;
+  if (target.kind === 'tower') {
+    const opponent = towerOpponent(baseRepository.tower().streak, mine.map(({ species, exp }) => levelOf(species, exp)), Math.random);
+    return { opponent, field: 'building', mine, bag: {}, rival: { sprite: opponent.look, name: avatarName(opponent.look, language) }, prize: null };
+  }
   if (target.kind === 'gym') {
     const gym = cityRepository.gyms(city.id).find(({ leader, beatenAt }) => leader === target.leader && beatenAt === null);
     const [leader, opponent] = [leaderOf(target.leader), gymOpponent(target.leader)];
@@ -93,10 +100,11 @@ export function BattleScreen() {
   const navigation = useNavigation();
   const target = useRoute<RouteProp<RootStackParamList, 'Battle'>>().params;
   // Kept as it was at the start: winning takes the trainer off the list.
-  const [setup] = useState(() => prepare(target, i18n.language === 'es' ? 'es' : 'en', (look) => t(`trainer.class.${look}`)));
+  const start = () => prepare(target, i18n.language === 'es' ? 'es' : 'en', (look) => t(`trainer.class.${look}`));
+  const [setup, setSetup] = useState(start);
   const [round, setRound] = useState(0);
 
-  const tired = setup !== null && setup.mine.every(({ hp }) => hp === 0);
+  const tired = setup !== null && setup.prize !== null && setup.mine.every(({ hp }) => hp === 0);
   if (!setup || setup.mine.length === 0 || tired) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -106,7 +114,16 @@ export function BattleScreen() {
     );
   }
   const opponent = target.kind === 'legendary' && round > 0 ? null : setup.opponent;
-  return <Fight key={round} setup={setup} first={opponent} species={target.kind === 'legendary' ? target.species : null} onRestart={() => setRound(round + 1)} />;
+  return (
+    <Fight
+      key={round} setup={setup} first={opponent} species={target.kind === 'legendary' ? target.species : null}
+      onRestart={() => {
+        // In the tower someone else comes each time.
+        if (target.kind === 'tower') setSetup(start());
+        setRound(round + 1);
+      }}
+    />
+  );
 }
 
 interface FightProps {
@@ -122,7 +139,9 @@ interface Result {
   /** `lessons`: how many attacks it could learn with its new level. */
   grown: { id: string; name: string; level: number; lessons: number }[];
   caught: boolean;
+  tower: TowerPrize | null;
 }
+const BOTH = ['mine', 'foe'] as const;
 type Intro = 'rival' | 'foe' | 'mine';
 type Asking = 'fight' | 'switch' | 'bag' | { item: string } | null;
 
@@ -135,7 +154,7 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [opponent] = useState(() => first ?? legendaryOpponent(species ?? 0, Math.random));
-  const [start] = useState(() => startBattle(setup.mine.map(fighterOf), opponent.team, Math.random, opponent.potions));
+  const [start] = useState(() => startBattle(setup.mine.map((one) => (setup.prize ? fighterOf(one) : healed(fighterOf(one)))), opponent.team, Math.random, opponent.potions));
   const [battle, setBattle] = useState(start.battle);
   /** What is still to be told of the last turn. */
   const [frames, setFrames] = useState<Frame[]>(start.frames);
@@ -152,6 +171,7 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
   const view: BattleView = frames.at(0)?.view ?? viewOf(battle);
   const [mine, foe] = [view.mine[view.out.mine], view.foe[view.out.foe]];
   const legendary = setup.rival === null;
+  const tower = setup.prize === null;
   const rivalName = setup.rival?.name ?? speciesName(opponent.team[0].species);
 
   // Walking away leaves the team as it is; starting over is as if it had never happened.
@@ -159,6 +179,10 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
   latest.current = { ...latest.current, battle, used };
   const settle = (at: Battle, spent: Bag, reward: Reward | null): boolean => {
     latest.current.settled = true;
+    if (tower) {
+      baseRepository.loseTower();
+      return false;
+    }
     return gameRepository.endBattle(ids, at.mine, spent, reward, Date.now());
   };
   const restart = () => {
@@ -180,12 +204,12 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
         const { battle: at, settled } = latest.current;
         if (settled || at.turn === 0 || at.winner) return;
         event.preventDefault();
-        Alert.alert(t('battle.leave'), t('battle.leaveBody'), [
+        Alert.alert(t('battle.leave'), t(tower ? 'tower.leaveBody' : 'battle.leaveBody'), [
           { text: t('common.cancel'), style: 'cancel' },
           { text: t('battle.leaveYes'), style: 'destructive', onPress: () => navigation.dispatch(event.data.action) },
         ]);
       }),
-    [navigation, t],
+    [navigation, t, tower],
   );
 
   const goOn = () => (opening ? setIntro((left) => left.slice(1)) : setFrames((left) => left.slice(1)));
@@ -197,6 +221,11 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
   }, [telling, opening]);
 
   const win = (at: Battle, spent: Bag) => {
+    if (!setup.prize) {
+      latest.current.settled = true;
+      setResult({ exp: 0, money: 0, grown: [], caught: false, tower: baseRepository.winTower() });
+      return;
+    }
     const money = legendary ? 0 : payFor(opponent.team, opponent.potions > 0);
     const before = gameRepository.profile().money;
     const won = settle(at, spent, { foes: opponent.team, money, prize: setup.prize(opponent) });
@@ -207,7 +236,7 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
       const fresh = lessonsFor(now, []).learnt.filter(({ move }) => !learntBy(old.species, from).includes(move));
       return [{ id: old.id, name: speciesName(old.species), level: to, lessons: fresh.length }];
     });
-    setResult({ exp: won ? expFor(opponent.team) : 0, money: gameRepository.profile().money - before, grown, caught: legendary && won });
+    setResult({ exp: won ? expFor(opponent.team) : 0, money: gameRepository.profile().money - before, grown, caught: legendary && won, tower: null });
   };
 
   const act = (action: Action) => {
@@ -264,9 +293,10 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
         view={view}
         field={setup.field}
         exp={levelProgress(own.species, own.exp).share}
-        hit={telling}
-        rival={opening === 'rival' ? (setup.rival?.sprite ?? null) : null}
-        waiting={opening === 'rival' || opening === 'foe'}
+        cue={telling}
+        rival={setup.rival?.sprite ?? null}
+        waiting={opening === 'rival' ? BOTH : opening === 'foe' ? ['mine'] : []}
+        won={over && battle.winner === 'mine' && !legendary}
       />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.md, paddingBottom: insets.bottom + spacing.lg, gap: spacing.md }}>
@@ -290,7 +320,10 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
                 <Button label={t('battle.again')} onPress={restart} />
               </>
             ) : (
-              <Button label={t('common.continue')} variant="primary" size="large" onPress={navigation.goBack} />
+              <>
+                {tower ? <Button label={t(battle.winner === 'mine' ? 'tower.next' : 'battle.again')} variant="primary" size="large" onPress={restart} /> : null}
+                <Button label={t('common.continue')} variant={tower ? 'secondary' : 'primary'} size="large" onPress={navigation.goBack} />
+              </>
             )
           ) : switching ? (
             <>
@@ -322,7 +355,7 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
             <View style={{ gap: spacing.sm }}>
               <Button label={t('battle.fight')} variant="primary" size="large" leading={<Sprite kind="item" name="macho-brace" size={32} />} disabled={busy} onPress={() => setAsking('fight')} />
               <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                <Button label={t('battle.bag')} size="large" leading={<Piece name={`bag-${bagOf(avatar)}-0`} width={36} />} disabled={busy || forced !== null} onPress={() => setAsking('bag')} style={{ flex: 1 }} />
+                <Button label={t('battle.bag')} size="large" leading={<Piece name={`bag-${bagOf(avatar)}-0`} width={36} />} disabled={busy || tower || forced !== null} onPress={() => setAsking('bag')} style={{ flex: 1 }} />
                 <Button
                   label={t('battle.switch')}
                   size="large"
@@ -365,10 +398,19 @@ const FighterSlot = ({ one, disabled, onPress }: { one: Fighter; disabled: boole
   <MonSlot species={one.species} level={one.level} hp={one.hp} full={one.stats.hp} status={one.status} shiny={one.shiny} disabled={disabled} onPress={onPress} />
 );
 
-function Prizes({ result: { exp, money, grown, caught } }: { result: Result }) {
-  const { t } = useTranslation();
+function Prizes({ result: { exp, money, grown, caught, tower } }: { result: Result }) {
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation();
   const line = (text: string) => <AppText>{text}</AppText>;
+  if (tower) {
+    const trophy = tower.trophy === null ? undefined : decorationOf(tower.trophy);
+    return (
+      <>
+        {line(t('tower.won', { count: tower.points, streak: tower.streak }))}
+        {trophy ? line(t('tower.trophy', { name: trophy[i18n.language === 'es' ? 'es' : 'en'] })) : null}
+      </>
+    );
+  }
   return (
     <>
       {caught ? line(t('battle.caught')) : null}

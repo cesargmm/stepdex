@@ -10,7 +10,7 @@ export type TabParamList = {
 };
 
 /** Who the battle is against. */
-export type BattleTarget = { kind: 'trainer'; id: string } | { kind: 'gym'; leader: string } | { kind: 'legendary'; species: number };
+export type BattleTarget = { kind: 'trainer'; id: string } | { kind: 'gym'; leader: string } | { kind: 'legendary'; species: number } | { kind: 'tower' };
 
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
@@ -24,6 +24,11 @@ export type RootStackParamList = {
   Shop: undefined;
   Species: { id: number };
   Settings: undefined;
+  /** Who the user is. */
+  Avatar: undefined;
+  Bases: undefined;
+  Base: { id: string };
+  Tower: undefined;
   Measurement: undefined;
   AddCity: undefined;
 };
