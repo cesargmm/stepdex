@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, Pressable, View } from 'react-native';
 
 import { Decor } from '@/components/Decor';
+import { Place } from '@/components/Place';
 import { HeaderIcon } from '@/components/HeaderIcon';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -17,7 +18,6 @@ import { baseRepository } from '@/data/repositories/BaseRepository';
 import { cityRepository } from '@/data/repositories/CityRepository';
 import { Decoration, DECORATION_KINDS, DecorationKind, DECORATIONS, decorationOf } from '@/domain/base/decorations';
 import { isBoss, pointsPrice, ROUND, TROPHIES } from '@/domain/battle/tower';
-import { TOWER_SPRITE } from '@/services/sprites/registry.generated';
 import { useWalk } from '@/services/walk/useWalk';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -66,7 +66,9 @@ export function TowerScreen() {
     >
       <Card>
         <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
-          <Image source={TOWER_SPRITE} fadeDuration={0} accessible={false} resizeMode="contain" style={{ width: 130, height: 104, borderRadius: radius.sm }} />
+          <View style={{ borderRadius: radius.md, backgroundColor: colors.grass, paddingVertical: spacing.sm }}>
+            <Place name="tower" size={124} />
+          </View>
           <View style={{ flex: 1, gap: spacing.xs }}>
             {facts.map(([label, value]) => <ListRow key={label} label={label} value={String(value)} />)}
           </View>

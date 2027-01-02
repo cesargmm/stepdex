@@ -1,4 +1,6 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
+
+import { useSeen } from '@/utils/useSeen';
 
 /**
  * One signal for "the notes changed". Repositories raise it after writing; screens read through
@@ -18,9 +20,9 @@ export function onChanged(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The result of `read`, refreshed whenever the notes or one of `deps` change. */
+/** The result of `read`, refreshed whenever the notes or one of `deps` change. A screen behind another waits until it is seen again. */
 export function useData<T>(read: () => T, deps: readonly unknown[]): T {
-  const current = useSyncExternalStore(onChanged, () => version);
+  const current = useSeen(onChanged, () => version);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(read, [current, ...deps]);
 }

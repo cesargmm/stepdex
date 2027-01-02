@@ -1,5 +1,6 @@
 import { and, asc, count, eq, isNotNull, or } from 'drizzle-orm';
 
+import { forgetCells, knownCells, KnownCells } from '@/data/cellsCache';
 import { notifyChanged } from '@/data/changes';
 import { db, sqliteDb } from '@/data/db/client';
 import { cells, cities, gyms, habitats, landmarks, zones } from '@/data/db/schema';
@@ -60,6 +61,26 @@ function inChunks<T>(rows: readonly T[], insert: (chunk: T[]) => void): void {
   for (let i = 0; i < rows.length; i += ROWS_PER_INSERT) insert(rows.slice(i, i + ROWS_PER_INSERT));
 }
 
+/** Writes on a city. What was known of it is no longer true, also if it was left half-way. */
+function write(cityId: string, run: () => void): void {
+  try {
+    sqliteDb.withTransactionSync(run);
+  } finally {
+    forgetCells(cityId);
+  }
+}
+
+const known = (cityId: string): KnownCells =>
+  knownCells(
+    cityId,
+    () =>
+      db
+        .select({ q: cells.q, r: cells.r, zone: cells.zone, terrain: cells.terrain, visitedAt: cells.visitedAt, closed: cells.closed })
+        .from(cells)
+        .where(eq(cells.cityId, cityId))
+        .all() as StoredCell[],
+  );
+
 export const cityRepository = {
   list: (): City[] => db.select().from(cities).orderBy(asc(cities.createdAt)).all(),
 
@@ -70,12 +91,12 @@ export const cityRepository = {
 
   /** Saves a city and makes it the active one. One already here gets the new map and keeps what was explored. */
   add(place: LatLon & { osmId: number; name: string; region: string }, map: CityMap, now: number): string {
-    const known = db.select({ id: cities.id }).from(cities).where(eq(cities.osmId, place.osmId)).get();
-    const id = known?.id ?? uuid();
-    sqliteDb.withTransactionSync(() => {
+    const old = db.select({ id: cities.id }).from(cities).where(eq(cities.osmId, place.osmId)).get();
+    const id = old?.id ?? uuid();
+    write(id, () => {
       const before = new Map(this.cells(id).map((cell) => [cellKey(cell.q, cell.r), cell]));
       const beaten = new Map(this.gyms(id).map(({ leader, beatenAt }) => [leader, beatenAt]));
-      if (known) {
+      if (old) {
         for (const table of [cells, landmarks, gyms, habitats, zones]) db.delete(table).where(eq(table.cityId, id)).run();
         db.update(cities).set({ mapVersion: MAP_VERSION }).where(eq(cities.id, id)).run();
       }
@@ -89,8 +110,8 @@ export const cityRepository = {
           .insert(cells)
           .values(
             chunk.map((cell) => {
-              const old = before.get(cellKey(cell.q, cell.r));
-              return { cityId: id, ...cell, visitedAt: old?.visitedAt ?? null, closed: old?.closed ?? false };
+              const was = before.get(cellKey(cell.q, cell.r));
+              return { cityId: id, ...cell, visitedAt: was?.visitedAt ?? null, closed: was?.closed ?? false };
             }),
           )
           .run(),
@@ -98,6 +119,7 @@ export const cityRepository = {
       inChunks(map.landmarks, (chunk) => db.insert(landmarks).values(chunk.map((landmark) => ({ cityId: id, ...landmark }))).run());
       inChunks(map.gyms, (chunk) => db.insert(gyms).values(chunk.map((gym) => ({ cityId: id, ...gym, beatenAt: beaten.get(gym.leader) ?? null }))).run());
       inChunks(map.habitats, (chunk) => db.insert(habitats).values(chunk.map((habitat) => ({ cityId: id, ...habitat }))).run());
+      forgetCells(id);
       // The new map does not know what was marked on the old one.
       this.clearClosed(id);
     });
@@ -106,7 +128,7 @@ export const cityRepository = {
   },
 
   remove(id: string): void {
-    db.delete(cities).where(eq(cities.id, id)).run();
+    write(id, () => void db.delete(cities).where(eq(cities.id, id)).run());
     if (gameRepository.profile().cityId === id) gameRepository.setCity(this.list()[0]?.id ?? null);
     notifyChanged();
   },
@@ -126,12 +148,8 @@ export const cityRepository = {
       });
   },
 
-  cells: (cityId: string): StoredCell[] =>
-    db
-      .select({ q: cells.q, r: cells.r, zone: cells.zone, terrain: cells.terrain, visitedAt: cells.visitedAt, closed: cells.closed })
-      .from(cells)
-      .where(eq(cells.cityId, cityId))
-      .all() as StoredCell[],
+  /** All of a city's hexagons: the same list until one of them changes. */
+  cells: (cityId: string): readonly StoredCell[] => known(cityId).cells,
 
   landmarks: (cityId: string): Landmark[] => db.select().from(landmarks).where(eq(landmarks.cityId, cityId)).orderBy(asc(landmarks.name)).all(),
 
@@ -141,8 +159,9 @@ export const cityRepository = {
   /** Says that a cell cannot be walked, or that it can after all. Gives where its gym or legendary went, if it had one. */
   setClosed(cityId: string, { q, r }: Cell, closed: boolean): Cell | null {
     let moved: Cell | null = null;
-    sqliteDb.withTransactionSync(() => {
+    write(cityId, () => {
       db.update(cells).set({ closed }).where(and(eq(cells.cityId, cityId), eq(cells.q, q), eq(cells.r, r))).run();
+      forgetCells(cityId);
       moved = this.clearClosed(cityId).find(({ from }) => from.q === q && from.r === r)?.to ?? null;
     });
     notifyChanged();
@@ -156,18 +175,27 @@ export const cityRepository = {
       if ('leader' in place) db.update(gyms).set({ q, r, zone }).where(and(eq(gyms.cityId, cityId), eq(gyms.leader, place.leader))).run();
       else db.update(landmarks).set({ q, r, zone }).where(and(eq(landmarks.cityId, cityId), eq(landmarks.species, place.species))).run();
     }
+    forgetCells(cityId);
     return moves.map(([{ q, r }, to]) => ({ from: { q, r }, to: { q: to.q, r: to.r } }));
   },
 
   /** For games, and copies of them, from when marking a cell left everything where it was. */
   repair(): void {
+    forgetCells();
     for (const { id } of this.list()) this.clearClosed(id);
   },
 
   /** Where the Battle Tower is. Nothing else is on its cell. */
-  tower({ id, osmId }: City, known?: readonly StoredCell[]): StoredCell | null {
-    const all = known ?? this.cells(id);
-    return towerOf(all, [...centresOf(osmId, all), ...this.gyms(id), ...this.landmarks(id)]);
+  tower(city: City): StoredCell | null {
+    const all = known(city.id);
+    if (all.tower === undefined) all.tower = towerOf(all.cells, [...this.centres(city), ...this.gyms(city.id), ...this.landmarks(city.id)]);
+    return all.tower;
+  },
+
+  /** Where its Pokémon Centres are. */
+  centres({ id, osmId }: City): readonly StoredCell[] {
+    const all = known(id);
+    return (all.centres ??= centresOf(osmId, all.cells));
   },
 
   /** The zone a cell is in. Empty if a newer map has left it out. */

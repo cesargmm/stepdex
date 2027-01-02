@@ -12,48 +12,64 @@ import { PNG } from 'pngjs';
 
 import { paint, readIndices, readPalette } from './lib/indexed-png.mjs';
 import { buildFont } from './lib/pixel-font.mjs';
-import { AVATARS, DECORATIONS, EXTRA_DRAWINGS, FIELDS, GENERATIONS, ROOMS, TOWER, TRAINERS, WALLPAPER_FRAME_TILES, WALLPAPERS } from './lib/sources.mjs';
+import { AVATARS, DECORATIONS, EXTRA_DRAWINGS, FIELDS, GENERATIONS, ROOMS, TRAINERS, WALLPAPER_FRAME_TILES, WALLPAPERS } from './lib/sources.mjs';
 import { BLOCK, drawBlock, readTileset } from './lib/tileset.mjs';
+import { clinic, effect, EFFECTS, spot, SPOTS, tower } from './lib/drawings.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'assets', 'sprites-src');
 const OUT = join(ROOT, 'assets', 'sprites');
 const SERVICE = join(ROOT, 'src', 'services', 'sprites');
 
-/** 64px Pokémon → 256, 24px items → 192: above the pixels either takes on screen. */
-const POKEMON_SCALE = 4;
+/** What a file measures at least, in pixels: above what each takes on a phone's screen, or it would look blurred. */
+const POKEMON_PIXELS = 384;
+const POKEMON_SCALE = 6;
 const ITEM_SCALE = 8;
+/** People on the map: 16 px wide there, and seen larger than anything else. */
+const WALKER_SCALE = 8;
+const BUILDING_SCALE = 5;
+const EFFECT_SCALE = 8;
 const WALLPAPER_SCALE = 6;
 const FIELD_SCALE = 5;
 const BASE_SCALE = 6;
 
 function upscale(src, scale) {
   const out = new PNG({ width: src.width * scale, height: src.height * scale });
-  for (let y = 0; y < out.height; y += 1) {
-    const sy = Math.floor(y / scale);
-    for (let x = 0; x < out.width; x += 1) {
-      const from = (sy * src.width + Math.floor(x / scale)) * 4;
-      src.data.copy(out.data, (y * out.width + x) * 4, from, from + 4);
-    }
+  const [from, to] = [src, out].map(({ data }) => new Uint32Array(data.buffer, data.byteOffset, data.length / 4));
+  for (let y = 0; y < src.height; y += 1) {
+    const row = y * scale * out.width;
+    for (let x = 0; x < src.width; x += 1) to.fill(from[y * src.width + x], row + x * scale, row + (x + 1) * scale);
+    for (let again = 1; again < scale; again += 1) to.copyWithin(row + again * out.width, row, row + out.width);
   }
   return out;
 }
 
-const write = (file, png) => writeFileSync(join(OUT, file), PNG.sync.write(png, { deflateLevel: 9 }));
+/** Rows are repeated, so telling each by the one above is what takes the least, and the least time. */
+const write = (file, png) => writeFileSync(join(OUT, file), PNG.sync.write(png, { deflateLevel: 6, filterType: 2, deflateStrategy: 0 }));
 
 // Start clean, so a sprite dropped from the catalogue does not stay in the bundle.
 rmSync(OUT, { recursive: true, force: true });
 const DRAWINGS = [...GENERATIONS, ...EXTRA_DRAWINGS];
-for (const dir of [...DRAWINGS.map(({ dir }) => dir), 'trainers', 'avatars', 'base', 'icons', 'fields', 'interface', 'items', 'wallpapers']) mkdirSync(join(OUT, dir), { recursive: true });
+for (const dir of [...DRAWINGS.map(({ dir }) => dir), 'trainers', 'avatars', 'base', 'icons', 'fields', 'effects', 'interface', 'items', 'wallpapers']) mkdirSync(join(OUT, dir), { recursive: true });
 
 const range = (last) => Array.from({ length: last }, (_, i) => i + 1);
+const solid = (png, x, y) => png.data[(y * png.width + x) * 4 + 3] > 0;
+/** The part of a drawing that has something. */
+function bounds(png) {
+  const [columns, rows] = [Array.from({ length: png.width }, (_, x) => x), Array.from({ length: png.height }, (_, y) => y)];
+  const [xs, ys] = [columns.filter((x) => rows.some((y) => solid(png, x, y))), rows.filter((y) => columns.some((x) => solid(png, x, y)))];
+  return { left: xs[0], top: ys[0], width: xs.at(-1) - xs[0] + 1, height: ys.at(-1) - ys[0] + 1 };
+}
+/** How much is empty under each one, as a share of the drawing's height. */
+const feet = {};
 for (const { dir, last } of DRAWINGS) {
   for (const id of range(last)) {
     const sprite = PNG.sync.read(readFileSync(join(SRC, dir, `${id}.png`)));
-    write(`${dir}/${id}.png`, upscale(sprite, POKEMON_SCALE));
+    const { top, height } = bounds(sprite);
+    (feet[dir] ??= {})[id] = Math.round(((sprite.height - top - height) / sprite.height) * 100) / 100;
+    write(`${dir}/${id}.png`, upscale(sprite, Math.round(POKEMON_PIXELS / sprite.width)));
   }
 }
-
 /**
  * A trainer without the background: only what touches the edge, because in Crystal's drawings white is
  * also the skin.
@@ -77,7 +93,13 @@ function cutOut(buffer) {
   }
   return png;
 }
-for (const { key } of TRAINERS) write(`trainers/${key}.png`, upscale(cutOut(readFileSync(join(SRC, 'trainers', `${key}.png`))), POKEMON_SCALE));
+/** The same of one more drawing, which it gives back. */
+function standing(group, name, png) {
+  const { top, height } = bounds(png);
+  (feet[group] ??= {})[name] = Math.round(((png.height - top - height) / png.height) * 100) / 100;
+  return png;
+}
+for (const { key } of TRAINERS) write(`trainers/${key}.png`, upscale(standing('trainer', key, cutOut(readFileSync(join(SRC, 'trainers', `${key}.png`)))), POKEMON_SCALE));
 
 /** Every colour of a PNG, also those that its own drawing does not use: tiles of the other drawing do. */
 function ownPalette(buffer) {
@@ -157,7 +179,29 @@ function field(key) {
   }
   return out;
 }
-for (const key of Object.keys(FIELDS)) write(`fields/${key}.png`, upscale(field(key), FIELD_SCALE));
+/** Rows of the field with only its lines, which can go on for as long as it takes. */
+const LINES = { from: 84, count: 16 };
+/**
+ * A place to stand on, at the size of the file. The ground nearer to the user is the other one again, larger,
+ * because the drawing ends before it does. field.json says where.
+ */
+function battlefield(src, { height, ground, near }) {
+  const row = (y) => (y < ground.y + ground.height ? y : LINES.from + ((y - LINES.from) % LINES.count));
+  const out = new PNG({ width: src.width * FIELD_SCALE, height: height * FIELD_SCALE });
+  const at = (x, y) => (y * src.width + x) * 4;
+  const isGround = (x, y) => src.data.readUInt32BE(at(x, y)) !== src.data.readUInt32BE(at(ground.x - 12, y));
+  for (let y = 0; y < out.height; y += 1) {
+    for (let x = 0; x < out.width; x += 1) {
+      const [gx, gy] = [Math.floor((x / FIELD_SCALE - near.middle) / near.scale + ground.width / 2), Math.floor((y / FIELD_SCALE - near.top) / near.scale)];
+      const inside = gx >= 0 && gy >= 0 && gx < ground.width && gy < ground.height && isGround(ground.x + gx, ground.y + gy);
+      const from = inside ? at(ground.x + gx, ground.y + gy) : at(Math.floor(x / FIELD_SCALE), row(Math.floor(y / FIELD_SCALE)));
+      src.data.copy(out.data, (y * out.width + x) * 4, from, from + 4);
+    }
+  }
+  return out;
+}
+const SCENE = JSON.parse(readFileSync(join(ROOT, 'src', 'screens', 'Battle', 'field.json'), 'utf8'));
+for (const key of Object.keys(FIELDS)) write(`fields/${key}.png`, battlefield(field(key), SCENE));
 
 /** Two drawings for each way: standing is `down0`, and walking goes `down1`, `down0`, `down2`. Right is left in a mirror. */
 const STEPS = { down: [0, 3, 4], up: [1, 5, 6], left: [2, 7, 8], right: [2, 7, 8] };
@@ -183,10 +227,10 @@ function closeUp(person) {
 const walkers = [...new Set(AVATARS.map(({ walker }) => walker))];
 for (const walker of walkers) {
   const sheet = cutColour(`avatars/walk-${walker}.png`);
-  for (const way of Object.keys(STEPS)) [0, 1, 2].forEach((step) => write(`avatars/walk-${walker}-${way}${step}.png`, upscale(walking(sheet, way, step), POKEMON_SCALE)));
+  for (const way of Object.keys(STEPS)) [0, 1, 2].forEach((step) => write(`avatars/walk-${walker}-${way}${step}.png`, upscale(walking(sheet, way, step), WALKER_SCALE)));
 }
 for (const { key, back, walker } of AVATARS) {
-  write(`avatars/${key}-front.png`, upscale(crop(cutColour(`avatars/${key}-front.png`), 0, 0, 64, 64), POKEMON_SCALE));
+  write(`avatars/${key}-front.png`, upscale(standing('trainer', key, crop(cutColour(`avatars/${key}-front.png`), 0, 0, 64, 64)), POKEMON_SCALE));
   const behind = back ? crop(cutColour(`avatars/${key}-back.png`), 0, 0, 64, 64) : closeUp(walking(cutColour(`avatars/walk-${walker}.png`), 'up', 0));
   write(`avatars/${key}-back.png`, upscale(behind, POKEMON_SCALE));
 }
@@ -213,15 +257,10 @@ for (const { key, width, height, tiles } of DECORATIONS) {
   if (!tiles) out = crop(out, 0, 0, height * BLOCK, height * BLOCK);
   write(`base/${key}.png`, upscale(out, BASE_SCALE));
 }
-{
-  const sets = [readTileset(maps('general')), readTileset(maps('frontier'))];
-  const map = readFileSync(maps('frontier-map.bin'));
-  const out = new PNG({ width: TOWER.width * BLOCK, height: TOWER.height * BLOCK });
-  for (let y = 0; y < TOWER.height; y += 1) {
-    for (let x = 0; x < TOWER.width; x += 1) drawBlock(out, sets, map.readUInt16LE(((TOWER.top + y) * TOWER.columns + TOWER.left + x) * 2) & 0x3ff, x * BLOCK, y * BLOCK);
-  }
-  write('base/tower.png', upscale(out, 2));
-}
+write('base/tower.png', upscale(tower(), BUILDING_SCALE));
+write('base/clinic.png', upscale(clinic(), BUILDING_SCALE));
+for (const name of Object.keys(SPOTS)) write(`base/${name}.png`, upscale(spot(name), BUILDING_SCALE));
+for (const type of Object.keys(EFFECTS)) write(`effects/${type}.png`, upscale(effect(type), EFFECT_SCALE));
 
 /** The small Pokémon of the boxes and the team, with the two drawings they hop between, and only the shape of the legendaries. */
 const pokedex = JSON.parse(readFileSync(join(ROOT, 'src', 'domain', 'pokedex', 'pokedex.json'), 'utf8'));
@@ -229,7 +268,9 @@ const SHAPE_GREY = 88;
 const legendaries = pokedex.filter(({ legendary }) => legendary).map(({ id }) => id);
 for (const { id } of pokedex) {
   const icon = cutColour(`icons/${id}.png`);
-  [0, 1].forEach((frame) => write(`icons/${id}-${frame}.png`, upscale(crop(icon, 0, frame * 32, 32, 32), POKEMON_SCALE)));
+  standing('icon', id, crop(icon, 0, 0, 32, 32));
+  // Most of them look to the left: the others are for going right on the map.
+  [0, 1].forEach((frame) => ['', 'r'].forEach((way) => write(`icons/${id}-${way}${frame}.png`, upscale(crop(icon, 0, frame * 32, 32, 32, way === 'r'), POKEMON_SCALE))));
   if (!legendaries.includes(id)) continue;
   const shape = crop(icon, 0, 0, 32, 32);
   for (let i = 0; i < shape.data.length; i += 4) shape.data.fill(SHAPE_GREY, i, i + 3);
@@ -280,6 +321,17 @@ export const BACK_SPRITES: Record<'plain' | 'shiny', Record<number, number>> = {
   plain: {\n${drawings('back')}\n  },
   shiny: {\n${drawings('backshiny')}\n  },
 };
+/** How much is empty under each drawing, as a share of its height. */
+export const FEET: Record<1 | 2 | 3 | 'back' | 'icon', Record<number, number>> = {
+${[...GENERATIONS.map(({ dir }, i) => [i + 1, dir]), ['back', 'back'], ['icon', 'icon']].map(([name, dir]) => `  ${name}: ${JSON.stringify(feet[dir]).replaceAll('"', '')},`).join('\n')}
+};
+
+export const TRAINER_FEET: Record<string, number> = ${JSON.stringify(feet.trainer)};
+
+/** What is seen of an attack, by its type. */
+export const EFFECT_SPRITES: Record<string, number> = {
+${Object.keys(EFFECTS).map((type) => entry('effects', type, type)).join('\n')}
+};
 
 /** Gym leaders and trainers, by key (gyms.ts and trainers.ts). */
 export const TRAINER_SPRITES: Record<string, number> = {
@@ -294,9 +346,9 @@ ${AVATARS.flatMap(({ key, walker }) => [
 ]).join('\n')}
 };
 
-/** The small ones of the boxes: their two drawings. */
-export const ICON_SPRITES: Record<number, readonly [number, number]> = {
-${pokedex.map(({ id }) => `  ${id}: [${[0, 1].map((frame) => `require('../../../assets/sprites/icons/${id}-${frame}.png')`).join(', ')}],`).join('\n')}
+/** The small ones of the boxes: their two drawings, and the same looking to the right. */
+export const ICON_SPRITES: Record<number, readonly [number, number, number, number]> = {
+${pokedex.map(({ id }) => `  ${id}: [${[0, 1, 'r0', 'r1'].map((frame) => `require('../../../assets/sprites/icons/${id}-${frame}.png')`).join(', ')}],`).join('\n')}
 };
 /** Only the shape of each legendary. */
 export const SHAPE_SPRITES: Record<number, number> = {
@@ -316,7 +368,10 @@ ${ROOMS.map(({ key }) => entry('base', `room-${key}`, key)).join('\n')}
 export const DECORATION_SPRITES: Record<string, number> = {
 ${DECORATIONS.map(({ key }) => entry('base', key, `'${key}'`)).join('\n')}
 };
-export const TOWER_SPRITE: number = require('../../../assets/sprites/base/tower.png');
+/** What stands on the map besides people and Pokémon. */
+export const PLACE_SPRITES = {
+${['tower', 'clinic', ...Object.keys(SPOTS)].map((name) => entry('base', name, name)).join('\n')}
+};
 
 /** Pieces of Emerald's screens. */
 export const INTERFACE_SPRITES = {

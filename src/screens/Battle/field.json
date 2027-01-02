@@ -1,0 +1,8 @@
+{
+  "width": 240,
+  "height": 172,
+  "foe": { "x": 176, "y": 70 },
+  "mine": { "x": 64, "y": 172 },
+  "ground": { "x": 112, "y": 48, "width": 128, "height": 32 },
+  "near": { "middle": 64, "top": 128, "scale": 1.3 }
+}

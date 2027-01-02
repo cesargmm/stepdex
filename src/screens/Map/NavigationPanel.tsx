@@ -2,11 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, View } from 'react-native';
+import { Animated, View } from 'react-native';
 
 import { Decor } from '@/components/Decor';
 import { HereActions } from '@/components/HereActions';
 import { HpBar } from '@/components/HpBar';
+import { Place } from '@/components/Place';
 import { Sprite } from '@/components/Sprite';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -23,7 +24,6 @@ import { stateOf } from '@/domain/city/mapFeatures';
 import type { Waiting } from '@/domain/city/waiting';
 import { nearestToDo, wayTo } from '@/domain/city/wayfinding';
 import { speciesName } from '@/domain/pokedex';
-import { TOWER_SPRITE } from '@/services/sprites/registry.generated';
 import { formatDistance, formatNumber, formatPercent } from '@/theme/kitConfig';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -36,7 +36,7 @@ export interface Goal {
 
 interface Props {
   city: City;
-  data: { zones: Zone[]; cells: StoredCell[]; centres: StoredCell[]; tower: StoredCell | null; bases: Base[]; gyms: Gym[]; landmarks: Landmark[]; dex: Map<number, DexEntry> };
+  data: { zones: Zone[]; cells: readonly StoredCell[]; centres: readonly StoredCell[]; tower: StoredCell | null; bases: Base[]; gyms: Gym[]; landmarks: Landmark[]; dex: Map<number, DexEntry> };
   /** The trainers who want to fight, where they stand. */
   waiting: readonly Waiting<StoredCell>[];
   /** Items come across and not picked up. */
@@ -50,7 +50,7 @@ interface Props {
   selected: StoredCell | null;
   goal: Goal | null;
   /** The map's own turn: the arrow points to where the goal is on screen. */
-  turned: number;
+  turned: Animated.Value;
   steps: number | null;
   onGoal: (goal: Goal | null) => void;
   onClose: () => void;
@@ -92,9 +92,9 @@ export function NavigationPanel({ city, data, waiting: trainers, items, hereNow,
             {arrived || !way ? (
               <Ionicons name={arrived ? 'checkmark' : 'locate'} size={36} color={colors.onPrimary} />
             ) : (
-              <View style={{ transform: [{ rotate: `${way.bearing - turned}deg` }] }}>
+              <Animated.View style={{ transform: [{ rotate: Animated.subtract(way.bearing, turned).interpolate({ inputRange: [-720, 720], outputRange: ['-720deg', '720deg'] }) }] }}>
                 <Ionicons name="arrow-up" size={38} color={colors.onPrimary} />
-              </View>
+              </Animated.View>
             )}
           </View>
           <View style={{ flex: 1 }}>
@@ -126,7 +126,7 @@ export function NavigationPanel({ city, data, waiting: trainers, items, hereNow,
     return (
       <>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          {gym ? <Sprite kind="trainer" name={gym.leader} size={64} /> : landmark ? <Sprite kind="pokemon" name={landmark.species} size={64} silhouette={!caught} /> : isTower ? <Image source={TOWER_SPRITE} fadeDuration={0} accessible={false} resizeMode="contain" style={{ width: 56, height: 56 }} /> : base ? <Decor name="red-tent" size={56} /> : trainer ? <Sprite kind="trainer" name={trainerOpponent(trainer).look} size={64} /> : null}
+          {gym ? <Sprite kind="trainer" name={gym.leader} size={64} /> : landmark ? <Sprite kind="pokemon" name={landmark.species} size={64} silhouette={!caught} /> : isTower ? <Place name="tower" size={72} /> : base ? <Decor name="red-tent" size={56} /> : trainer ? <Sprite kind="trainer" name={trainerOpponent(trainer).look} size={64} /> : centres.some(on(selected)) ? <Place name="clinic" size={64} /> : null}
           <View style={{ flex: 1 }}>
             <AppText variant="heading">{describe(selected)}</AppText>
             <AppText variant="caption" color={colors.textMuted}>

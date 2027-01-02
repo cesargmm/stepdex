@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
+
+import { useSeen } from '@/utils/useSeen';
 
 import { WalkState, WalkTracker } from '../../../modules/walk-tracker';
 
@@ -12,23 +13,37 @@ export interface Walk {
   permissions: WalkPermissions;
 }
 
-/** What the step service knows, read again every couple of seconds while the app is on screen. Null without the service. */
-export function useWalk(): { walk: Walk | null; refresh: () => void } {
-  const [walk, setWalk] = useState<Walk | null>(null);
+/** One for all the screens, and another object only when something in it is different. */
+let walk: Walk | null = null;
+let written = '';
+let timer: ReturnType<typeof setInterval> | undefined;
+const listeners = new Set<() => void>();
 
-  const refresh = useCallback(() => {
-    if (!WalkTracker) return;
-    const state = WalkTracker.getState();
-    void checkWalkPermissions().then((permissions) => setWalk({ state, permissions }));
-  }, []);
-
-  useEffect(() => {
-    refresh();
-    const timer = setInterval(() => {
-      if (AppState.currentState === 'active') refresh();
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [refresh]);
-
-  return { walk, refresh };
+function refresh(): void {
+  if (!WalkTracker) return;
+  const state = WalkTracker.getState();
+  void checkWalkPermissions().then((permissions) => {
+    const text = JSON.stringify([state, permissions]);
+    if (text === written) return;
+    written = text;
+    walk = { state, permissions };
+    listeners.forEach((listener) => listener());
+  });
 }
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  refresh();
+  timer ??= setInterval(() => {
+    if (AppState.currentState === 'active') refresh();
+  }, REFRESH_MS);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    clearInterval(timer);
+    timer = undefined;
+  };
+}
+
+/** What the step service knows, read again every couple of seconds while the app is on screen. Null without the service. */
+export const useWalk = (): { walk: Walk | null; refresh: () => void } => ({ walk: useSeen(subscribe, () => walk), refresh });

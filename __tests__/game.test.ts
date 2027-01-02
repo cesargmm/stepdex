@@ -324,3 +324,27 @@ describe('backup', () => {
     expect(backupRepository.export(NOW)).toEqual(saved);
   });
 });
+
+describe('what is kept of a city', () => {
+  it('gives the same hexagons until one of them changes', () => {
+    const city = saveTown(77);
+    const first = cityRepository.cells(city);
+    expect(cityRepository.cells(city)).toBe(first);
+    const batch = (id: string, { q, r }: { q: number; r: number }) => ({ id, partnerId: null, cityId: city, steps: 1, days: {}, visited: [{ q, r, at: 9 }], encounters: [], trainers: [], loot: [] });
+    gameRepository.applyBatch(batch('kept-1', first[0]), 9);
+    const second = cityRepository.cells(city);
+    expect(second).not.toBe(first);
+    expect(second[0].visitedAt).toBe(9);
+    // Walking again where the user had been changes nothing.
+    gameRepository.applyBatch(batch('kept-2', first[0]), 10);
+    expect(cityRepository.cells(city)).toBe(second);
+    cityRepository.setClosed(city, second[1], true);
+    expect(cityRepository.cells(city)[1].closed).toBe(true);
+    const copy = backupRepository.export(1);
+    cityRepository.setClosed(city, second[1], false);
+    backupRepository.restore(copy);
+    expect(cityRepository.cells(city)[1].closed).toBe(true);
+    cityRepository.remove(city);
+    expect(cityRepository.cells(city)).toEqual([]);
+  });
+});

@@ -10,7 +10,6 @@ import { ItemRow } from '@/components/ItemRow';
 import { Sprite } from '@/components/Sprite';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Sheet } from '@/components/ui/Sheet';
 import { useAvatar } from '@/components/useAvatar';
@@ -41,7 +40,7 @@ import { formatNumber } from '@/theme/kitConfig';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatMoney } from '@/utils/format';
 
-import { Scene } from './Scene';
+import { Scene, useSceneWidth } from './Scene';
 
 /** How long each thing that happens stays on screen; a tap goes on at once. */
 const TELL_MS = 1_100;
@@ -146,8 +145,9 @@ type Intro = 'rival' | 'foe' | 'mine';
 type Asking = 'fight' | 'switch' | 'bag' | { item: string } | null;
 
 function Fight({ setup, first, species, onRestart }: FightProps) {
-  const { colors, spacing } = useTheme();
+  const { colors, radius, spacing } = useTheme();
   const { t } = useTranslation();
+  const width = useSceneWidth();
   const avatar = useAvatar();
   const items = useItemTexts();
   const sentence = useBattleTexts();
@@ -289,19 +289,23 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
         onBack={navigation.goBack}
         right={legendary && !result ? <Button label={t('battle.restart')} onPress={restart} /> : undefined}
       />
-      <Scene
-        view={view}
-        field={setup.field}
-        exp={levelProgress(own.species, own.exp).share}
-        cue={telling}
-        rival={setup.rival?.sprite ?? null}
-        waiting={opening === 'rival' ? BOTH : opening === 'foe' ? ['mine'] : []}
-        won={over && battle.winner === 'mine' && !legendary}
-      />
-
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.md, paddingBottom: insets.bottom + spacing.lg, gap: spacing.md }}>
-        <Pressable onPress={busy ? goOn : undefined} accessibilityLiveRegion="polite" accessibilityRole={busy ? 'button' : undefined}>
-          <Card style={{ minHeight: 88, justifyContent: 'center' }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: insets.bottom + spacing.lg, gap: spacing.md }}>
+        {/* One piece, as in the game: the text is the edge of the field. */}
+        <Pressable
+          onPress={busy ? goOn : undefined} accessibilityLiveRegion="polite" accessibilityRole={busy ? 'button' : undefined}
+          style={{ width, alignSelf: 'center', borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface }}
+        >
+          <Scene
+            view={view}
+            field={setup.field}
+            exp={levelProgress(own.species, own.exp).share}
+            cue={telling}
+            rival={setup.rival?.sprite ?? null}
+            waiting={opening === 'rival' ? BOTH : opening === 'foe' ? ['mine'] : []}
+            won={over && battle.winner === 'mine' && !legendary}
+            idle={!busy && !over}
+          />
+          <View style={{ minHeight: 84, justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderTopWidth: 4, borderTopColor: colors.primary }}>
             <AppText variant="heading" style={{ paddingRight: spacing.lg }}>{message}</AppText>
             {over && result ? <Prizes result={result} /> : null}
             {busy ? (
@@ -309,10 +313,10 @@ function Fight({ setup, first, species, onRestart }: FightProps) {
                 ▶
               </EmText>
             ) : null}
-          </Card>
+          </View>
         </Pressable>
 
-        <View style={{ gap: spacing.sm }}>
+        <View style={{ gap: spacing.sm, paddingHorizontal: spacing.lg }}>
           {over ? (
             battle.winner === 'mine' && legendary && !result ? (
               <>

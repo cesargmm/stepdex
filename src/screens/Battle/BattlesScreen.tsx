@@ -5,6 +5,7 @@ import { FlatList, Image, Pressable, View } from 'react-native';
 
 import { Health } from '@/components/Health';
 import { LevelBadge } from '@/components/LevelBadge';
+import { Place } from '@/components/Place';
 import { Sprite } from '@/components/Sprite';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -25,7 +26,6 @@ import { levelOf } from '@/domain/game/levels';
 import type { OwnedPokemon } from '@/domain/models';
 import { speciesName } from '@/domain/pokedex';
 import { TabIcon } from '@/navigation/TabBar';
-import { TOWER_SPRITE } from '@/services/sprites/registry.generated';
 import { formatPercent } from '@/theme/kitConfig';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -104,7 +104,7 @@ export function BattlesScreen() {
       {tower ? (
         <Card title={t('tower.title')}>
           <ListRow
-            leading={<Image source={TOWER_SPRITE} fadeDuration={0} accessible={false} resizeMode="contain" style={{ width: PORTRAIT, height: PORTRAIT }} />}
+            leading={<Place name="tower" size={PORTRAIT} />}
             label={t('tower.streakOf', { count: tower.streak })}
             hint={tower.zoneName}
             value={t('tower.points', { count: tower.points })}

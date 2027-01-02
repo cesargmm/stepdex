@@ -50,7 +50,7 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 import { saveTown } from '../test/city';
 
 const mockRoute = { params: {} as object };
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), addListener: () => () => {} }), useRoute: () => mockRoute, useIsFocused: () => true }));
+jest.mock('@react-navigation/native', () => ({ NavigationContext: jest.requireActual('react').createContext(undefined), useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), addListener: () => () => {} }), useRoute: () => mockRoute, useIsFocused: () => true }));
 jest.mock('@maplibre/maplibre-react-native', () => {
   const Through = ({ children }: { children?: unknown }) => children ?? null;
   return { Map: Through, Camera: () => null, GeoJSONSource: Through, Images: () => null, Layer: () => null, UserLocation: Through, useCurrentPosition: () => undefined };

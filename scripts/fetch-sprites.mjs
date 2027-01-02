@@ -13,6 +13,7 @@ import { AVATARS, EXTRA_DRAWINGS, FIELDS, GENERATIONS, iconUrl, INTERFACE, MAP_F
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DEST = join(ROOT, 'assets', 'sprites-src');
 const PARALLEL = 16;
+const ATTEMPTS = 5;
 
 const items = JSON.parse(readFileSync(join(ROOT, 'src', 'services', 'sprites', 'items.json'), 'utf8'));
 const pokedex = JSON.parse(readFileSync(join(ROOT, 'src', 'domain', 'pokedex', 'pokedex.json'), 'utf8'));
@@ -51,12 +52,17 @@ const pending = downloads.filter(([, file]) => !existsSync(join(DEST, file)));
 const failed = [];
 
 async function download([url, file]) {
-  try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    writeFileSync(join(DEST, file), Buffer.from(await response.arrayBuffer()));
-  } catch (error) {
-    failed.push(`${url}: ${error.message}`);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      writeFileSync(join(DEST, file), Buffer.from(await response.arrayBuffer()));
+      return;
+    } catch (error) {
+      // The server asks to go slower when there are so many.
+      if (attempt === ATTEMPTS) return void failed.push(`${url}: ${error.message}`);
+      await new Promise((done) => setTimeout(done, 1_000 * 2 ** attempt));
+    }
   }
 }
 

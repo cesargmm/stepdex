@@ -1,5 +1,6 @@
 import { getTableColumns, getTableName } from 'drizzle-orm';
 
+import { forgetCells } from '@/data/cellsCache';
 import { notifyChanged } from '@/data/changes';
 import { schemaVersion, sqliteDb } from '@/data/db/client';
 import * as schema from '@/data/db/schema';
@@ -89,11 +90,13 @@ export const backupRepository = {
       }
       upgradeFrom(backup.version, sqliteDb);
     });
+    forgetCells();
     notifyChanged();
   },
 
   deleteEverything(): void {
     sqliteDb.withTransactionSync(clear);
+    forgetCells();
     notifyChanged();
   },
 };

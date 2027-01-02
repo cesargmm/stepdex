@@ -14,7 +14,7 @@ export const GENERATIONS = [
   { dir: 'gen2', source: 'generation-ii/crystal/transparent', last: 251 },
   { dir: 'gen3', source: 'generation-iii/emerald', last: 386 },
 ];
-/** The other drawings: shiny ones (there were none in the first generation) and backs, for battles. */
+/** The other drawings: shiny ones (there were none in the first generation) and backs, for battles. They end at the waist: in a battle the text goes right under them. */
 export const EXTRA_DRAWINGS = [
   { dir: 'gen2shiny', source: 'generation-ii/crystal/transparent/shiny', last: 251 },
   { dir: 'gen3shiny', source: 'generation-iii/emerald/shiny', last: 386 },
@@ -69,16 +69,13 @@ const tileset = (path, name, blocks = true) => [
   ...(blocks ? [[`data/tilesets/${path}/metatiles.bin`, `${name}-metatiles.bin`]] : []),
   ...PALETTE_FILES.map((file) => [`data/tilesets/${path}/palettes/${file}`, `${name}-${file}`]),
 ];
-/** The Battle Tower stands on this map, in its blocks from the left and the top. */
-export const TOWER = { map: 'BattleFrontier_OutsideEast', columns: 72, left: 9, top: 3, width: 15, height: 12 };
+
 /** Files of Emerald's maps → what they are called under sprites-src/maps. */
 export const MAP_FILES = [
   ...tileset('primary/secret_base', 'base'),
   ['data/tilesets/secondary/secret_base/metatiles.bin', 'room-metatiles.bin'],
   ...ROOMS.flatMap(({ key, tileset: folder, layout }) => [...tileset(`secondary/secret_base/${folder}`, `room-${key}`, false), [`data/layouts/${layout}/map.bin`, `room-${key}-map.bin`]]),
   ...tileset('primary/general', 'general'),
-  ...tileset('secondary/battle_frontier_outside_east', 'frontier'),
-  [`data/layouts/${TOWER.map}/map.bin`, 'frontier-map.bin'],
   ...DECORATIONS.flatMap(({ key, picture }) => (picture ? [[`graphics/object_events/pics/${picture}.png`, `${key}.png`]] : [])),
 ].map(([from, to]) => [`${POKEEMERALD}/${from}`, `maps/${to}`]);
 

@@ -1,5 +1,6 @@
 import { runMigrations, sqliteDb } from '@/data/db/client';
 import { MIGRATIONS } from '@/data/db/migrations';
+import { forgetCells } from '@/data/cellsCache';
 import { cityRepository } from '@/data/repositories/CityRepository';
 import { gameRepository, Prize } from '@/data/repositories/GameRepository';
 import { active, Battle, blocked, bound, canSwitchTo, canUse, expFor, payFor, playTurn, startBattle } from '@/domain/battle/battle';
@@ -280,6 +281,8 @@ describe('what winning leaves', () => {
     expect(stuck()).toBe(0);
     const { q, r } = cityRepository.gyms(city).filter(fresh)[1];
     sqliteDb.runSync('UPDATE cells SET closed = 1 WHERE city_id = ? AND q = ? AND r = ?', [city, q, r]);
+    // As when the app opens: nothing has been read yet.
+    forgetCells();
     expect(stuck()).toBe(1);
     cityRepository.repair();
     expect(stuck()).toBe(0);

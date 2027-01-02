@@ -164,7 +164,7 @@ src/
 ├── screens/       Onboarding, Home, Map, Battle, Boxes, Bag (and shop), Pokedex, Pokemon, Settings
 ├── navigation/    five tabs and a stack over them
 ├── domain/        pure rules: pokedex, game, city, battle, boxes, walkLog
-├── data/          SQLite (Drizzle), migrations, repositories
+├── data/          SQLite (Drizzle), migrations, repositories; a city's hexagons are read once and kept until one changes
 ├── services/      city download, walk (sync with the service), backup, sprites, sound
 ├── state/         settings and the level-up to show (zustand)
 ├── components/    Soft Dex kit
@@ -175,7 +175,7 @@ test/                   a small town for the tests
 ```
 
 `npm test` covers the rules, the database against its migrations, backups, both languages, palettes
-and that every screen draws. The step service has its own JUnit tests, which Gradle runs
+and that every screen draws. Only the screen on top reads again when something changes; the ones behind catch up on coming back (`useSeen.ts`). The step service has its own JUnit tests, which Gradle runs
 (`:walk-tracker:testDebugUnitTest`).
 
 `npm run pokedex` and `npm run battledex` rebuild `pokedex.json` and `battledex.json` (attacks, abilities, natures and stats)
@@ -183,7 +183,8 @@ from PokéAPI; both are in git, so there is no need to.
 
 ## Not in git
 
-- **Sprites, box wallpapers, battlefields, interface, font and icons**: © Nintendo / Game Freak / The Pokémon Company, fetched for personal use.
+- **Sprites, box wallpapers, battlefields, interface, font and icons**: © Nintendo / Game Freak / The Pokémon Company, fetched for personal use. The tower, the clinic, the
+  pieces of each attack and the shadows are this app's own, and are drawn by `scripts/lib/drawings.mjs`.
 - **Glyph SDK**: © Nothing. Its licence allows non-commercial apps and forbids redistributing it.
 
 `.easignore` does include them, because the build needs them.

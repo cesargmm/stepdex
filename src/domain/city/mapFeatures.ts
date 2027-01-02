@@ -47,13 +47,35 @@ export function boundsOf(origin: LatLon, cells: readonly Cell[]): [number, numbe
   return [least(lons), least(lats), most(lons), most(lats)];
 }
 
-/** The game's city as the map draws it. */
+let last: { origin: LatLon; cells: readonly MapCell[]; features: MapFeatures } | null = null;
+
+/** The game's city as the map draws it. Walking only changes how a few cells are, so the rest is kept from the last time. */
 export function mapFeatures(origin: LatLon, cells: readonly MapCell[]): MapFeatures {
+  const before = last;
+  const same =
+    before !== null && before.origin.lat === origin.lat && before.origin.lon === origin.lon && before.cells.length === cells.length &&
+    cells.every(({ q, r, zone, terrain }, i) => q === before.cells[i].q && r === before.cells[i].r && zone === before.cells[i].zone && terrain === before.cells[i].terrain);
+  const features = same ? { ...before.features, cells: repainted(before.features.cells, cells) } : draw(origin, cells);
+  last = { origin, cells, features };
+  return features;
+}
+
+const repainted = (drawn: MapFeatures['cells'], cells: readonly MapCell[]): MapFeatures['cells'] => ({
+  ...drawn,
+  features: drawn.features.map((feature, i) => {
+    const state = stateOf(cells[i]);
+    return feature.properties.state === state ? feature : { ...feature, properties: { ...feature.properties, state } };
+  }),
+});
+
+function draw(origin: LatLon, cells: readonly MapCell[]): MapFeatures {
   const zoneOf = new Map(cells.map(({ q, r, zone }) => [cellKey(q, r), zone]));
   const lines: LngLat[][] = [];
   const zones = new Map<number, MapCell[]>();
   for (const cell of cells) {
-    zones.set(cell.zone, [...(zones.get(cell.zone) ?? []), cell]);
+    const own = zones.get(cell.zone);
+    if (own) own.push(cell);
+    else zones.set(cell.zone, [cell]);
     const corners = cellCorners(cell);
     FACING.forEach((next, side) => {
       const other = zoneOf.get(cellKey(cell.q + next.q, cell.r + next.r));

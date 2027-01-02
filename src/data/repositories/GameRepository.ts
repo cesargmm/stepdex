@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
+import { forgetCells } from '@/data/cellsCache';
 import { notifyChanged } from '@/data/changes';
 import { db, sqliteDb } from '@/data/db/client';
 import { boxes, cells, challenges, dailySteps, dexEntries, encounters, gyms, items, pokemon, profile, team, walkBatches } from '@/data/db/schema';
@@ -392,10 +393,12 @@ export const gameRepository = {
       saveProfile({ money: money + Math.round(batch.steps * PAY_PER_STEP), rest: (rest + batch.steps) % REST_STEPS });
       if (batch.cityId) {
         for (const { q, r, at } of batch.visited) {
-          db.update(cells)
-            .set({ visitedAt: sql`COALESCE(${cells.visitedAt}, ${at})` })
-            .where(and(eq(cells.cityId, batch.cityId), eq(cells.q, q), eq(cells.r, r)))
+          const { changes } = db.update(cells)
+            .set({ visitedAt: at })
+            .where(and(eq(cells.cityId, batch.cityId), eq(cells.q, q), eq(cells.r, r), isNull(cells.visitedAt)))
             .run();
+          // Most steps are taken where the user had already been, and then the city is the same.
+          if (changes > 0) forgetCells(batch.cityId);
         }
       }
       for (const met of batch.encounters) {

@@ -2,7 +2,7 @@ import { TrackUserLocation, useCurrentPosition } from '@maplibre/maplibre-react-
 import { RouteProp, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Animated, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GameMap, GameMapRef, MapMark, MapView, sameCell } from '@/components/GameMap';
@@ -19,7 +19,6 @@ import { gameRepository } from '@/data/repositories/GameRepository';
 import { trainerOpponent } from '@/domain/battle/opponent';
 import { MAP_VERSION } from '@/domain/city/buildCity';
 import { Cell, cellAt, cellCentre, cellKey, toLocal } from '@/domain/city/hexGrid';
-import { centresOf } from '@/domain/city/services';
 import { trainersOnMap } from '@/domain/city/waiting';
 import { nearestToDo } from '@/domain/city/wayfinding';
 import type { TabParamList } from '@/navigation/types';
@@ -51,7 +50,8 @@ export function MapScreen() {
   const [selected, setSelected] = useState<Cell | null>(null);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [follow, setFollow] = useState<TrackUserLocation | undefined>('default');
-  const [turned, setTurned] = useState(0);
+  /** It turns with every finger movement: only the arrow has to know. */
+  const turned = useRef(new Animated.Value(0)).current;
   const [panel, setPanel] = useState(true);
   const [covered, setCovered] = useState({ top: 0, bottom: 0 });
   const [updating, setUpdating] = useState<string | null>(null);
@@ -63,8 +63,8 @@ export function MapScreen() {
       city,
       zones: cityRepository.zones(city.id),
       cells,
-      centres: centresOf(city.osmId, cells),
-      tower: cityRepository.tower(city, cells),
+      centres: cityRepository.centres(city),
+      tower: cityRepository.tower(city),
       bases: baseRepository.list().filter(({ cityId }) => cityId === city.id),
       gyms: cityRepository.gyms(city.id),
       landmarks: cityRepository.landmarks(city.id),
@@ -126,23 +126,30 @@ export function MapScreen() {
     const taken = [...data.gyms, ...data.landmarks, ...data.centres, ...data.bases, ...(data.tower ? [data.tower] : [])].map(({ q, r }) => cellKey(q, r));
     return trainersOnMap(data.challenges, data.city.name, data.zones, data.cells, new Set(taken));
   }, [data]);
+  const items = walk?.state.items ?? [];
+  const itemsKey = JSON.stringify(items);
+  const marks = useMemo((): MapMark[] => {
+    if (!data) return [];
+    const { bases, tower, gyms, landmarks, centres, dex } = data;
+    return [
+      ...bases.map(({ q, r }) => ({ q, r, kind: 'base' as const, name: 'base' })),
+      ...(tower ? [{ q: tower.q, r: tower.r, kind: 'tower' as const, name: 'tower' }] : []),
+      ...waiting.map(({ challenge, cell: { q, r } }) => ({ q, r, kind: 'trainer' as const, name: trainerOpponent(challenge).look })),
+      ...gyms.map(({ leader, q, r, beatenAt }) => ({ q, r, kind: 'trainer' as const, name: leader, done: beatenAt !== null })),
+      ...landmarks.map(({ species, q, r }) => {
+        const caught = dex.get(species)?.caught === true;
+        return { q, r, kind: caught ? ('pokemon' as const) : ('shape' as const), name: species, done: caught };
+      }),
+      ...items.map(({ q, r }) => ({ q, r, kind: 'item' as const, name: 'poke-ball' })),
+      // Someone else on its cell is told apart in the panel.
+      ...centres.map(({ q, r }) => ({ q, r, kind: 'clinic' as const, name: 'clinic' })),
+    ];
+    // The service gives them again every couple of seconds, mostly the same ones.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, waiting, itemsKey]);
   if (!data || !city) return null;
 
-  const { cells, centres, tower, bases, gyms, landmarks, explored, dex, partner } = data;
-  const items = walk?.state.items ?? [];
-  const marks: MapMark[] = [
-    ...bases.map(({ q, r }) => ({ q, r, kind: 'base' as const, name: 'base' })),
-    ...(tower ? [{ q: tower.q, r: tower.r, kind: 'tower' as const, name: 'tower' }] : []),
-    ...waiting.map(({ challenge, cell: { q, r } }) => ({ q, r, kind: 'trainer' as const, name: trainerOpponent(challenge).look })),
-    ...gyms.map(({ leader, q, r, beatenAt }) => ({ q, r, kind: 'trainer' as const, name: leader, done: beatenAt !== null })),
-    ...landmarks.map(({ species, q, r }) => {
-      const caught = dex.get(species)?.caught === true;
-      return { q, r, kind: caught ? ('pokemon' as const) : ('shape' as const), name: species, done: caught };
-    }),
-    ...items.map(({ q, r }) => ({ q, r, kind: 'item' as const, name: 'poke-ball' })),
-    // Someone else on its cell is told apart in the panel.
-    ...centres.map(({ q, r }) => ({ q, r, kind: 'item' as const, name: 'full-heal' })),
-  ];
+  const { cells, explored, partner } = data;
   const chosen = selected && (byKey.get(cellKey(selected.q, selected.r)) ?? null);
 
   const update = async () => {
@@ -179,7 +186,7 @@ export function MapScreen() {
         selected={goal?.cell ?? chosen}
         follow={follow}
         onFollowChange={setFollow}
-        onTurn={(bearing) => setTurned((before) => (Math.abs(before - bearing) < 1 ? before : bearing))}
+        onTurn={(bearing) => turned.setValue(bearing)}
         onPress={(cell) => {
           const pressed = byKey.get(cellKey(cell.q, cell.r)) ?? null;
           setSelected(sameCell(pressed, selected) ? null : pressed);

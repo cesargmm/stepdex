@@ -86,6 +86,10 @@ const mapCells = town.cells.map((cell, i) => ({ ...cell, visitedAt: i === 0 ? 1 
 
 it('draws every cell, the lines between zones and one name for each', () => {
   const { cells, borders, labels } = mapFeatures({ lat: 40, lon: -3 }, mapCells);
+  // Walking one of them only paints that one again.
+  const walked = mapFeatures({ lat: 40, lon: -3 }, mapCells.map((cell, i) => (i === 0 ? { ...cell, visitedAt: cell.visitedAt === null ? 1 : null } : cell)));
+  expect(walked.borders).toBe(borders);
+  expect(walked.cells.features.filter((feature, i) => feature !== cells.features[i])).toHaveLength(1);
   expect(cells.features).toHaveLength(town.cells.length);
   expect(cells.features.slice(0, 3).map(({ properties }) => properties.state)).toEqual(['done', 'closed', 'todo']);
   expect(labels.features.map(({ properties }) => properties.zone).sort()).toEqual([0, 1, 2]);
